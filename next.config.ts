@@ -6,6 +6,9 @@ import { toNextRedirects } from "./src/constants/redirects";
 import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "security",
+  },
   redirects: async () => toNextRedirects(),
   turbopack: {
     rules: {
