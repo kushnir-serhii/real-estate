@@ -31,9 +31,52 @@ export const FAVORITES_PAGE = {
   eyebrow: "Збережене",
   title: "Обране",
   lead: "Список зберігається лише на цьому пристрої, у цьому браузері.",
+  /** With visitor accounts on: where the list lives depends on signing in, so the prompt says it instead. */
+  leadAccounts: "Об'єкти, які вам сподобалися, в одному місці.",
+  signInPrompt: "Увійдіть через Google, щоб обране було на всіх пристроях",
+  signInNote: "Зараз список зберігається лише в цьому браузері.",
+  signInAction: "Увійти",
   suggestionsEyebrow: "Нове в каталозі",
   suggestionsTitle: "Можливо, вам сподобається",
   suggestionsAction: "Увесь каталог",
+} as const;
+
+export const SIGN_IN_PAGE = {
+  eyebrow: "Акаунт",
+  title: "Вхід",
+  lead: "Увійдіть, щоб обране було на всіх ваших пристроях.",
+  submit: "Увійти через Google",
+  pending: "Відкриваємо Google…",
+  inAppTitle: "Відкрийте сайт у звичайному браузері",
+  inAppText:
+    "Google не дозволяє входити з вбудованого браузера застосунку. Скопіюйте посилання й відкрийте його в Chrome, Safari чи іншому браузері.",
+  optional: "Акаунт не обов'язковий: переглядати об'єкти, зберігати їх у цьому браузері та залишати заявки можна й без нього.",
+} as const;
+
+export const ACCOUNT_PAGE = {
+  eyebrow: "Акаунт",
+  title: "Мій акаунт",
+  profileTitle: "Ваші дані",
+  name: "Ім'я",
+  email: "Email",
+  method: "Спосіб входу",
+  methodValue: "Увійшли через Google",
+  favoritesTitle: "Обране",
+  favoritesEmpty: "Поки що нічого не збережено",
+  favoritesText: "Список доступний на всіх пристроях, де ви увійшли.",
+  favoritesAction: "Переглянути обране",
+  sessionsTitle: "Вихід",
+  sessionsText: "Після виходу обране зникне з цього браузера, але залишиться в акаунті.",
+  deleteTitle: "Видалити акаунт",
+  deleteText: "Акаунт і збережене обране буде видалено назавжди. Заявки, які ви надсилали, залишаться в агентства.",
+} as const;
+
+export const ACCOUNT_ERROR = {
+  eyebrow: "Акаунт",
+  title: "Не вдалося відкрити акаунт",
+  lead: "Щось пішло не так під час завантаження сторінки. Спробуйте ще раз або поверніться пізніше.",
+  retry: "Спробувати ще раз",
+  favorites: "До обраного",
 } as const;
 
 export const PRIVACY_PAGE = {

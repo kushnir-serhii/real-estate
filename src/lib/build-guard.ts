@@ -22,7 +22,8 @@ export const assertBuildEnv = (env: Record<string, string | undefined> = process
 export const demoBuildWarnings = (env: Record<string, string | undefined> = process.env): string[] => {
   const url = env.NEXT_PUBLIC_SITE_URL?.trim();
   const usable = url !== undefined && url !== "" && URL.canParse(url);
-  return usable || env.SEO_ALLOW_LOCALHOST === "1"
+  // On Vercel `getSiteUrl` uses the project's own domain.
+  return usable || env.SEO_ALLOW_LOCALHOST === "1" || env.VERCEL_PROJECT_PRODUCTION_URL
     ? []
     : [
         "NEXT_PUBLIC_SITE_URL is empty or invalid: canonical URLs use http://localhost:3000. Set it to the real domain before deploying.",

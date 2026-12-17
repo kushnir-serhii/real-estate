@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { AccountLink } from "@/components/layout/account-link";
 import { Logo } from "@/components/layout/logo";
 import { MessengerLinks } from "@/components/layout/messenger-links";
 import { NavLink } from "@/components/layout/nav-link";
@@ -24,7 +25,12 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CONTACTS } from "@/constants/contacts";
 
-export const MobileMenu = () => {
+type MobileMenuProps = {
+  /** Visitor accounts are on: show the account entry (on phones the header has no room for it). */
+  accounts: boolean;
+};
+
+export const MobileMenu = ({ accounts }: MobileMenuProps) => {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -81,6 +87,7 @@ export const MobileMenu = () => {
             <Phone className="size-4" aria-hidden="true" />
             <span className="tabular-nums">{CONTACTS.phone.display}</span>
           </a>
+          {accounts && <AccountLink variant="row" onNavigate={close} className="sm:hidden" />}
           <MessengerLinks />
         </div>
         <div className="mt-auto flex items-center justify-between gap-2 border-t p-4">

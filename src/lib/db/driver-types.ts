@@ -227,3 +227,17 @@ export type AdminPostsDriver = {
     cover: { key: string; alt: string | null } | null,
   ) => Promise<{ ok: true; previous_key: string | null } | { ok: false; reason: "not_found" }>;
 };
+
+/**
+ * A signed-in visitor's saved properties (spec 019). Ids only, newest first, at most 100; a hidden property past its
+ * sold window stays in the list (unreadable, not joined). Properties that don't exist are skipped, never an error.
+ * The demo driver returns `null` from `fetchUserFavorites` / `addUserFavorite` / `removeUserFavorite` when this
+ * process has no record of the visitor (memory is per instance): the client then sends its own list back through
+ * `mergeUserFavorites`. The Supabase driver never returns `null`.
+ */
+export type UserFavoritesDriver = {
+  fetchUserFavorites(userId: string): Promise<string[] | null>;
+  addUserFavorite(userId: string, propertyId: string): Promise<string[] | null>;
+  removeUserFavorite(userId: string, propertyId: string): Promise<string[] | null>;
+  mergeUserFavorites(userId: string, browserIds: readonly string[]): Promise<string[]>;
+};

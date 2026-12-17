@@ -3,6 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { ACCOUNT_HINT_COOKIE } from "@/lib/auth/account-hint";
+import { markSignedOut } from "@/lib/auth/account-cookies";
 import { hasPublicData, isDemoMode } from "@/lib/data-driver";
 import { DEMO_COOKIE_NAME, DEMO_SESSION_MAX_AGE_S, signDemoSession } from "@/lib/demo/session";
 import { createClient } from "@/lib/supabase/server";
@@ -74,6 +76,9 @@ export const signOut = async (): Promise<void> => {
   } else if (hasPublicData()) {
     const supabase = await createClient();
     await supabase.auth.signOut();
+    // The admin and a visitor share one Supabase session: signing out here ends the visitor's too, so the browser must
+    // forget the `dh_account` hint and its saved list (demo keeps separate cookies, nothing to do there).
+    if ((await cookies()).has(ACCOUNT_HINT_COOKIE)) await markSignedOut("out");
   }
   redirect("/admin/sign-in");
 };

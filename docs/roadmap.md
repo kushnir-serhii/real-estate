@@ -26,7 +26,7 @@ Stage 1 (≈7–9 weeks): base site + admin + AI assistant — see [reference/st
 | 016 | [UML diagrams: Supabase, Plektan and where the mock data is](specs/016-uml-diagrams.md) | done | 015 |
 | 017 | [Launch hardening: leads that wait for keys, sync guard, cleanup](specs/017-launch-hardening.md) | done | 016 |
 | 018 | [Redesign: Diplomat Hall brand, new type, wider layout](specs/018-diplomat-hall-redesign.md) | done | 017 |
-| 019 | [Visitor accounts with Google: saved properties on every device](specs/019-user-accounts.md) | draft | 018 |
+| 019 | [Visitor accounts with Google: saved properties on every device](specs/019-user-accounts.md) | done | 018 |
 | 020 | [Email + password accounts (optional, needs a mail service)](specs/020-email-accounts.md) | draft | 019 |
 | 021 | [Premium home: blue palette, Playfair headings, sharp shapes, price histogram, motion](specs/021-premium-home.md) | done | 018 |
 | 022 | [Stack move: Railway + Payload CMS + Postgres, Cloudflare in front](specs/022-railway-payload.md) | draft | 021 |

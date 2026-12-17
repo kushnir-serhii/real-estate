@@ -474,7 +474,8 @@ Diplomat Hall — агентство нерухомості в Києві. Пр�
 
 - хостинг і база даних, у яких працює сайт;
 - CRM-система Агентства, куди потрапляють заявки;
-- сервіси сповіщень, через які менеджер отримує повідомлення про заявку.
+- сервіси сповіщень, через які менеджер отримує повідомлення про заявку;
+- Google, якщо ви входите в акаунт на сайті (тільки сам вхід).
 
 Також ми можемо передати дані, якщо цього вимагає закон.
 
@@ -492,7 +493,17 @@ Diplomat Hall — агентство нерухомості в Києві. Пр�
 
 Напишіть нам на office@example.com із темою «Персональні дані» та вкажіть ім''я й телефон, які ви залишали на сайті. Ми відповімо протягом 30 днів.
 
-## 9. Зміни до політики
+## 9. Акаунт на сайті (вхід через Google)
+
+Акаунт необов''язковий: без нього сайт працює так само, а обране зберігається лише у вашому браузері. Якщо ви входите через Google:
+
+- ми зберігаємо ім''я та адресу електронної пошти з вашого облікового запису Google, а також список об''єктів, які ви додали в обране;
+- ми не отримуємо й не зберігаємо ваш пароль від Google і фотографію профілю;
+- вхід відбувається на боці Google за його правилами, а на сайті вас тримає cookie, доки ви не вийдете.
+
+Як видалити акаунт: відкрийте «Мій акаунт» і натисніть «Видалити акаунт». Акаунт і збережене обране видаляються назавжди. Заявки, які ви надсилали раніше, не пов''язані з акаунтом і залишаються в Агентства; щоб видалити їх, напишіть нам (розділ 8).
+
+## 10. Зміни до політики
 
 Ми можемо оновлювати цю політику. Актуальна версія завжди доступна на цій сторінці. Продовжуючи користуватися сайтом після змін, ви погоджуєтеся з оновленою версією.', 'Політика конфіденційності — Diplomat Hall', 'Як агентство нерухомості Diplomat Hall обробляє та захищає персональні дані відвідувачів сайту.', true, false, now(), now());
 
@@ -841,7 +852,7 @@ insert into public.post_properties (post_id, property_id, position) values
   ('00000000-0000-4000-8003-000000000008', '00000000-0000-4000-8001-000000000001', 0);
 
 -- auth users (LOCAL ONLY, never run against production) -------------------------------------------
--- demo@example.com / admin12345 is the admin (the `admins` row below); user@example.com / user12345 is signed up but NOT an admin.
+-- demo@example.com / admin12345 is the admin (the `admins` row below); user@example.com / user12345 is signed up but NOT an admin; visitor@example.com is a visitor who signed in with Google (no password).
 -- All token columns are '' (not null) or GoTrue fails to sign in.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -854,17 +865,28 @@ insert into auth.users (
     '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated',
     'user@example.com', crypt('user12345', gen_salt('bf')), now(),
-    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '');
+    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000000c1', 'authenticated', 'authenticated',
+    'visitor@example.com', '', now(),
+    '{"provider":"google","providers":["google"]}', '{"iss":"https://accounts.google.com","sub":"108000000000000000001","email":"visitor@example.com","email_verified":true,"full_name":"Demo Visitor","name":"Demo Visitor","provider_id":"108000000000000000001"}', now(), now(), '', '', '', '', '', '', '', '');
 
 insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
   ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b1',
     '{"sub":"00000000-0000-4000-8000-0000000000b1","email":"demo@example.com","email_verified":true}', 'email', now(), now(), now()),
   ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000b2',
-    '{"sub":"00000000-0000-4000-8000-0000000000b2","email":"user@example.com","email_verified":true}', 'email', now(), now(), now());
+    '{"sub":"00000000-0000-4000-8000-0000000000b2","email":"user@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('108000000000000000001', '00000000-0000-4000-8000-0000000000c1',
+    '{"iss":"https://accounts.google.com","sub":"108000000000000000001","email":"visitor@example.com","email_verified":true,"full_name":"Demo Visitor","name":"Demo Visitor","provider_id":"108000000000000000001"}', 'google', now(), now(), now());
 
 -- admins ------------------------------------------------------------------------------------------
 insert into public.admins (user_id, email, created_at) values
   ('00000000-0000-4000-8000-0000000000b1', 'demo@example.com', now());
+
+-- favorites (the demo visitor's saved properties) -------------------------------------------------
+insert into public.favorites (user_id, property_id, created_at) values
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8001-000000000004', now() - interval '1 day'),
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8001-000000000016', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8001-000000000036', now() - interval '3 days');
 
 -- leads -------------------------------------------------------------------------------------------
 insert into public.leads (id, client_request_id, created_at, updated_at, consent_at, plektan_error, plektan_item_id, plektan_next_attempt_at, plektan_alerted_at, telegram_alerted_at, telegram_error, telegram_next_attempt_at, utm, email, message, payload, page_url, property_id, kind, name, phone, plektan_status, plektan_attempts, telegram_status, telegram_attempts) values
