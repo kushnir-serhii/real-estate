@@ -19,7 +19,6 @@ export const assistantRequestSchema = z.object({
   property_slug: z.string().trim().min(1).max(200).optional(),
 });
 
-export type AssistantRequest = z.infer<typeof assistantRequestSchema>;
 /** What the client builds (before trimming/validation). */
 export type AssistantRequestInput = z.input<typeof assistantRequestSchema>;
 
@@ -68,7 +67,6 @@ export const assistantEventSchema = z.discriminatedUnion("type", [
 ]);
 
 export type AssistantEvent = z.infer<typeof assistantEventSchema>;
-export type AssistantEventType = AssistantEvent["type"];
 
 /** One NDJSON line (without the newline) to a validated event, or null when it is not a known event. */
 export const parseAssistantEventLine = (line: string): AssistantEvent | null => {

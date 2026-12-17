@@ -41,9 +41,6 @@ const configFromEnv = (): TelegramConfig => ({
   fixture: parseTelegramFixtureMode(process.env.TELEGRAM_FIXTURE),
 });
 
-/** Whether a message would go anywhere (live or fixture). Read on every call. */
-export const isTelegramConfigured = (): boolean => resolveTelegramMode(configFromEnv()) !== "off";
-
 export const getTelegramMode = (): TelegramMode => resolveTelegramMode(configFromEnv());
 
 /**

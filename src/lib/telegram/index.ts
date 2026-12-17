@@ -1,6 +1,5 @@
 export {
   getTelegramMode,
-  isTelegramConfigured,
   parseTelegramFixtureMode,
   resolveTelegramMode,
   sendTelegramMessage,

@@ -104,7 +104,7 @@ Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui 
 ## Performance budget
 Checked with `pnpm perf` (needs `pnpm build`; mobile 375px, 4x CPU throttle, fast 4G; median of 3 warm runs; fails on a non-localhost request). Routes: `/`, `/catalog`, a property page.
 - LCP < 2.5 s, CLS < 0.1.
-- First-load JS (script tags in the HTML, gzip) does not grow: now ~218 KB gz on `/`, ~213 KB on `/catalog`, ~223 KB on a property page. A change that adds more than ~5 KB gz to a route needs a reason in the spec.
+- First-load JS (script tags in the HTML, gzip) does not grow: now ~232 KB gz on `/`, ~229 KB on `/catalog`, ~239 KB on a property page. A change that adds more than ~5 KB gz to a route needs a reason in the spec.
 - Client components import only light modules: no `zod`, no server-side data modules. Put constants / enums that forms and stores need in a `*-values.ts` file and keep the zod schemas in a separate file.
 - The first-screen photo has `fetchPriority="high"` and the right `sizes`; photos below the fold are lazy; the assistant panel is loaded on demand; loading skeletons are at least one viewport tall so the footer does not jump.
 

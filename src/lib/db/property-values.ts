@@ -58,6 +58,3 @@ export const WALL_MATERIALS = [
 export const HOUSING_CLASSES = ["econom", "business", "elit"] as const;
 
 export type PropKind = (typeof PROP_KINDS)[number];
-export type Repair = (typeof REPAIRS)[number];
-export type WallMaterial = (typeof WALL_MATERIALS)[number];
-export type HousingClass = (typeof HOUSING_CLASSES)[number];
