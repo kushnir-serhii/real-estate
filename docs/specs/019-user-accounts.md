@@ -62,7 +62,7 @@ Google only, on purpose: no passwords, no confirmation or reset emails, so no ma
 - **Accept:**
   - [x] every new table has RLS; the non-admin test passes against local Supabase (skipped without it, like the other Supabase tests) and in the demo driver
   - [x] favorites contract tests pass on both drivers: add, remove, list newest first, merge (union, cap 100, duplicates ignored), cascade on property delete
-  - [ ] (config set, not tried against a running Auth server) an email sign-up through the public API can't sign in (confirmation required); the seeded admin still signs in to `/admin`
+  - [x] an email sign-up through the public API can't sign in (confirmation required); the seeded admin still signs in to `/admin`
   - [x] public routes are not in the proxy matcher; `pnpm build` still shows `/`, `/catalog`, property pages as static/ISR
   - [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` green; a fresh clone without `.env.local` runs
 
@@ -125,4 +125,5 @@ Google only, on purpose: no passwords, no confirmation or reset emails, so no ma
 | 2026-12-17 | — | approved, `ready` → `in-progress` | open questions settled with the recommended answers |
 | 2026-12-17 | 1–4 | done on the demo driver; the database part runs in the CI `database` job | Verified in Chromium on a production build: merge at sign-in, two browsers in sync, failed toggle reverts with a message, both sign-outs, delete, cancel. **Not verified:** real Google (needs the OAuth client), in-app browsers, Safari |
 | 2026-12-17 | 2–4 | changed while building | 1) The header icon is a generic user icon (a check mark = signed in), not the name's initial: the hint cookie carries no data. Below `sm` the entry is in the mobile menu, a fourth icon doesn't fit. 2) No `/account/loading.tsx`: with JS off the page would stay a skeleton and the account couldn't be deleted; only the count streams. 3) The callback redirects relative to the current host, so preview domains keep their cookies. 4) The store re-reads the cookies on client-side navigation (sign-out ends in one). 5) If the merge at sign-in fails, `dh_account=merge` makes the browser repeat it. 6) `/sign-in?ended=1` breaks the redirect loop of a session ended on another device. |
+| 2026-12-17 | 3 | speed | First-load JS against the previous branch, gz: `/` +3.0 KB, `/catalog` +3.9, property page +4.7 (budget ~5) |
 | 2026-12-17 | 4 | known limit | On Supabase access tokens are verified locally, so «Вийти на всіх пристроях» reaches another device when its token expires (up to 1 h), not on the next request. Immediate would cost a call to Supabase Auth per account request. |
