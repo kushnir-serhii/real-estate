@@ -13,6 +13,7 @@
     "sync:check": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/check-sync.ts",
     "ui-check": "playwright test",
     "perf": "tsx scripts/perf.ts",
+    "smoke": "node scripts/smoke.mjs",
     "diagrams": "tsx scripts/gen-diagrams.ts",
     "seed:sql": "node --conditions=react-server --import tsx scripts/gen-seed-sql.ts",
     "lint": "eslint .",
