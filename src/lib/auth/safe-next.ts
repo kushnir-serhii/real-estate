@@ -1,3 +1,6 @@
+/** `/sign-in?ended=1`: the page saw that the session is over although its cookie still looks valid (demo sign-out everywhere). */
+export const SESSION_ENDED_PARAM = "ended";
+
 /**
  * The redirect target after sign-in (`?next=`): only a path on our own origin, never somewhere else. Pure and
  * client-safe. The admin has its own stricter `safeNext` (only `/admin` paths) and keeps it.

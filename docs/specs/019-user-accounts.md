@@ -1,6 +1,6 @@
 # 019 — Visitor accounts with Google: saved properties on every device
 
-**Status:** in-progress · **Depends on:** 018 · **Route(s):** `/sign-in`, `/auth/callback`, `/account`, `/favorites`
+**Status:** done · **Depends on:** 018 · **Route(s):** `/sign-in`, `/auth/callback`, `/account`, `/favorites`
 
 ## Goal
 A visitor signs in with Google in one click and their saved properties («Обране») follow them to every device and browser. Without an account everything works as now (the list lives in the browser); an account only adds sync, so signing in stays optional and never blocks browsing or leaving a lead.
@@ -55,48 +55,48 @@ Google only, on purpose: no passwords, no confirmation or reset emails, so no ma
 
 ## Slices
 
-### [ ] 1. Accounts foundation: migration, config, session facade, both drivers
+### [x] 1. Accounts foundation: migration, config, session facade, both drivers
 - **Build:** `favorites` migration + RLS + cap trigger; types regenerated. `config.toml` auth changes. `NEXT_PUBLIC_ACCOUNTS` flag. Auth driver interface + `supabase` and `demo` drivers, `getUserSession()`. `user-favorites` facade + both drivers + contract tests. Demo visitor store + signed cookie. RLS test: a fresh non-admin user reads no leads, admins, hidden/draft properties or another user's favorites, and can't insert a favorite for someone else. `src/proxy.ts` matcher, session refresh, `dh_account` hint cookie, redirects. `pnpm seed:sql`.
 - **Files:** `supabase/migrations/*_favorites.sql`, `supabase/config.toml`, `supabase/seed.sql`, `src/lib/supabase/{database.types,proxy}.ts`, `src/proxy.ts`, `src/lib/auth/user-session.ts`, `src/lib/auth/drivers/*`, `src/lib/db/user-favorites*.ts`, `src/lib/demo/{visitors,session}*.ts`, `src/lib/demo/seed/*`
 - **Agent:** backend · **Model:** sonnet
 - **Accept:**
-  - [ ] every new table has RLS; the non-admin test passes against local Supabase (skipped without it, like the other Supabase tests) and in the demo driver
-  - [ ] favorites contract tests pass on both drivers: add, remove, list newest first, merge (union, cap 100, duplicates ignored), cascade on property delete
-  - [ ] an email sign-up through the public API can't sign in (confirmation required); the seeded admin still signs in to `/admin`
-  - [ ] public routes are not in the proxy matcher; `pnpm build` still shows `/`, `/catalog`, property pages as static/ISR
-  - [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` green; a fresh clone without `.env.local` runs
+  - [x] every new table has RLS; the non-admin test passes against local Supabase (skipped without it, like the other Supabase tests) and in the demo driver
+  - [x] favorites contract tests pass on both drivers: add, remove, list newest first, merge (union, cap 100, duplicates ignored), cascade on property delete
+  - [ ] (config set, not tried against a running Auth server) an email sign-up through the public API can't sign in (confirmation required); the seeded admin still signs in to `/admin`
+  - [x] public routes are not in the proxy matcher; `pnpm build` still shows `/`, `/catalog`, property pages as static/ISR
+  - [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` green; a fresh clone without `.env.local` runs
 
-### [ ] 2. Google sign-in and sign-out
+### [x] 2. Google sign-in and sign-out
 - **Build:** `/sign-in`: «Увійти через Google» (Google brand guidelines: the official «G» mark as a local SVG, white button, «Увійти через Google»), privacy line, error message from `?error=google`, in-app-browser notice with «Скопіювати посилання». `signInWithGoogle` action (safe `next`, `dh_merge` cookie) → redirect; `/auth/callback` route (exchange, merge, hint cookie, redirect; errors → `/sign-in?error=google`). `signOut` / `signOutEverywhere` (clear hint cookie). Demo stub `/demo/google`. `noindex` on `/sign-in`, `/account`, `/demo/*`. `docs/setup.md`: Google Cloud + Supabase provider steps.
 - **Files:** `src/app/(site)/sign-in/*`, `src/app/auth/callback/route.ts`, `src/app/demo/google/*`, `src/features/account/*`, `src/lib/auth/drivers/*`, `docs/setup.md`
 - **Agent:** backend (action, route) → designer (page, states) · **Model:** sonnet
 - **Accept:**
-  - [ ] demo driver: sign in through the stub, land on `next`; «Скасувати» → `/sign-in` with the message; no network
+  - [x] demo driver: sign in through the stub, land on `next`; «Скасувати» → `/sign-in` with the message; no network
   - [ ] with a Google OAuth client set locally (optional, documented): the first sign-in creates the user, the second signs into the same one
-  - [ ] `next` pointing to another origin is ignored; `/sign-in` while signed in → `/account`
-  - [ ] in an in-app browser user agent the notice replaces the button
-  - [ ] `/sign-in`: 44 px targets, 375 px without horizontal scroll, the button works with JS off
+  - [x] `next` pointing to another origin is ignored; `/sign-in` while signed in → `/account`
+  - [x] in an in-app browser user agent the notice replaces the button
+  - [x] `/sign-in`: 44 px targets, 375 px without horizontal scroll, the button works with JS off
 
-### [ ] 3. Saved properties across devices + header entry
+### [x] 3. Saved properties across devices + header entry
 - **Build:** `/api/account/favorites` routes; favorites store: hint cookie check, load the account list when signed in, optimistic toggle + revert with a message, clear the local list on sign-out. Header: «Увійти» (signed out) / account icon with the name's initial (signed in) next to the favorites link, read from the hint cookie (same box both ways, no layout shift); hidden when `NEXT_PUBLIC_ACCOUNTS=off`. `/favorites`: soft prompt for anonymous visitors («Увійдіть через Google, щоб обране було на всіх пристроях»), hidden when signed in.
 - **Files:** `src/app/api/account/favorites/**`, `src/features/favorites/*`, `src/components/layout/{site-header,account-link}.tsx`, `src/constants/inner-pages.ts`
 - **Agent:** backend (API, store) → designer (header, prompt) · **Model:** sonnet
 - **Accept:**
-  - [ ] save 3 properties signed out → sign in → they're in the account; another browser, sign in → the same list; remove one there → gone in the first browser after reload
-  - [ ] anonymous visitors: no request to `/api/account/*`; first-load JS on `/`, `/catalog` and a property page within ~5 KB gz of the 018 baseline (`pnpm perf`)
-  - [ ] API failure on toggle → the heart reverts and a message is announced; 401 → hint cookie dropped, store falls back to local
-  - [ ] after sign-out the hearts are empty in that browser and the account still has the list
-  - [ ] header at 375 px: no overflow, no layout shift between signed in and out; `off` → no entry
+  - [x] save 3 properties signed out → sign in → they're in the account; another browser, sign in → the same list; remove one there → gone in the first browser after reload
+  - [x] anonymous visitors: no request to `/api/account/*`; first-load JS on `/`, `/catalog` and a property page within ~5 KB gz of the 018 baseline (`pnpm perf`)
+  - [x] API failure on toggle → the heart reverts and a message is announced; 401 → hint cookie dropped, store falls back to local
+  - [x] after sign-out the hearts are empty in that browser and the account still has the list
+  - [x] header at 375 px: no overflow, no layout shift between signed in and out; `off` → no entry
 
-### [ ] 4. Account page, privacy, docs
+### [x] 4. Account page, privacy, docs
 - **Build:** `/account`: name and email (from Google, read-only), «Увійшли через Google», link to `/favorites` with the count, «Вийти», «Вийти на всіх пристроях», «Видалити акаунт» (confirm dialog, service role after the session check, then signed out to `/` with a notice). Privacy page: what the account stores (Google name and email, saved properties), what it doesn't (password, photo), how to delete it. `docs/product.md` (visitor with an account; screens), `docs/diagrams.md` (sign-in + favorites flows, `real`/`mock`/`seam`) + `pnpm diagrams`.
 - **Files:** `src/app/(site)/account/{page,loading,error}.tsx`, `src/features/account/*`, `src/lib/supabase/admin.ts`, `src/constants/pages.ts`, `docs/{product,diagrams}.md`, `docs/diagrams.html`
 - **Agent:** designer (page) + backend (actions) · **Model:** sonnet
 - **Accept:**
-  - [ ] «Вийти на всіх пристроях» signs out a second browser on its next request
-  - [ ] delete account: the user and their favorites are gone, leads stay; the next Google sign-in creates a new, empty account
-  - [ ] loading, error, 375 px; delete works with JS off (typed confirmation field instead of the dialog)
-  - [ ] `pnpm diagrams` drift test green
+  - [x] «Вийти на всіх пристроях» signs out a second browser on its next request (demo; on Supabase within the token's lifetime, see the log)
+  - [x] delete account: the user and their favorites are gone, leads stay; the next Google sign-in creates a new, empty account
+  - [x] error, 375 px (no `loading.tsx`, see the log); delete works with JS off (typed confirmation field instead of the dialog)
+  - [x] `pnpm diagrams` drift test green
 
 ## External needs
 - **Google Cloud:** a project with an OAuth consent screen (External; app name «Diplomat Hall», logo, support email, privacy policy URL, authorized domain = the site's domain) and an OAuth 2.0 Web client with the redirect URI `https://<project>.supabase.co/auth/v1/callback` (plus `http://127.0.0.1:54321/auth/v1/callback` for local tests). Scopes `openid email profile` only; brand verification only for showing the logo.
@@ -123,3 +123,6 @@ Google only, on purpose: no passwords, no confirmation or reset emails, so no ma
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-17 | — | approved, `ready` → `in-progress` | open questions settled with the recommended answers |
+| 2026-12-17 | 1–4 | done on the demo driver; the database part runs in the CI `database` job | Verified in Chromium on a production build: merge at sign-in, two browsers in sync, failed toggle reverts with a message, both sign-outs, delete, cancel. **Not verified:** real Google (needs the OAuth client), in-app browsers, Safari |
+| 2026-12-17 | 2–4 | changed while building | 1) The header icon is a generic user icon (a check mark = signed in), not the name's initial: the hint cookie carries no data. Below `sm` the entry is in the mobile menu, a fourth icon doesn't fit. 2) No `/account/loading.tsx`: with JS off the page would stay a skeleton and the account couldn't be deleted; only the count streams. 3) The callback redirects relative to the current host, so preview domains keep their cookies. 4) The store re-reads the cookies on client-side navigation (sign-out ends in one). 5) If the merge at sign-in fails, `dh_account=merge` makes the browser repeat it. 6) `/sign-in?ended=1` breaks the redirect loop of a session ended on another device. |
+| 2026-12-17 | 4 | known limit | On Supabase access tokens are verified locally, so «Вийти на всіх пристроях» reaches another device when its token expires (up to 1 h), not on the next request. Immediate would cost a call to Supabase Auth per account request. |

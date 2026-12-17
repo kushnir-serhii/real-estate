@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCOUNT_HINT_CLEAR_OPTIONS, ACCOUNT_HINT_COOKIE, ACCOUNT_HINT_SET_OPTIONS, ACCOUNT_HINT_VALUE, isAccountHint } from "@/lib/auth/account-hint";
 import { isAccountsEnabled } from "@/lib/auth/accounts";
-import { safeNextPath } from "@/lib/auth/safe-next";
+import { safeNextPath, SESSION_ENDED_PARAM } from "@/lib/auth/safe-next";
 import { isDemoMode } from "@/lib/data-driver";
 import { DEMO_COOKIE_NAME, verifyDemoSession } from "@/lib/demo/session";
 import { DEMO_VISITOR_COOKIE_NAME, verifyVisitorSession } from "@/lib/demo/visitor-session";
@@ -85,9 +85,13 @@ export const updateSession = async (request: NextRequest) => {
   // Demo driver: the signed demo cookies decide (admin and visitor are separate cookies), no Supabase call (even
   // when its env happens to be set). The visitor's session version is checked by `getUserSession`, not here.
   if (isDemoMode()) {
-    const signedIn = admin
+    const validCookie = admin
       ? (await verifyDemoSession(request.cookies.get(DEMO_COOKIE_NAME)?.value)) !== null
       : account && (await verifyVisitorSession(request.cookies.get(DEMO_VISITOR_COOKIE_NAME)?.value)) !== null;
+    // `/account` found the session ended elsewhere (it can see the version, this can't): believe it, or the two would
+    // redirect to each other forever.
+    const ended = pathname === VISITOR_SIGN_IN_PATH && request.nextUrl.searchParams.has(SESSION_ENDED_PARAM);
+    const signedIn = validCookie && !ended;
     const to = redirectFor(pathname, search, signedIn);
     return finish(to ? redirectResponse(to) : NextResponse.next({ request }), signedIn);
   }

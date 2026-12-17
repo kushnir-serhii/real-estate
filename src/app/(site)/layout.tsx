@@ -7,6 +7,8 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { AssistantLauncher } from "@/features/assistant/assistant-launcher";
 import { NavProgress } from "@/components/layout/nav-progress";
 import { SiteHeader } from "@/components/layout/site-header";
+import { SiteNotices } from "@/components/layout/site-notices";
+import { isAccountsEnabled } from "@/lib/auth/accounts";
 
 const SiteLayout = ({ children }: { children: React.ReactNode }) => (
   <div className="flex min-h-dvh flex-col">
@@ -26,6 +28,7 @@ const SiteLayout = ({ children }: { children: React.ReactNode }) => (
       {children}
     </main>
     <SiteFooter />
+    {isAccountsEnabled() && <SiteNotices />}
     <AssistantLauncher />
   </div>
 );

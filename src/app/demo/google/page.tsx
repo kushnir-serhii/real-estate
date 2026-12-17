@@ -1,3 +1,4 @@
+import { UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -7,7 +8,6 @@ import { DEMO_GOOGLE_CODE } from "@/lib/auth/drivers/demo";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { isDemoMode } from "@/lib/data-driver";
 import { DEMO_VISITOR } from "@/lib/demo/visitor-session";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Демо-вхід через Google",
@@ -30,18 +30,37 @@ const DemoGooglePage = async ({ searchParams }: DemoGooglePageProps) => {
   const cancel = `/auth/callback?${new URLSearchParams({ error: "access_denied", ...Object.fromEntries(params) })}`;
 
   return (
-    <main className="site-container py-12 sm:py-20">
-      <h1 className="text-h2">Демонстраційний вхід через Google</h1>
-      <p className="mt-3 max-w-prose text-muted-foreground">
-        Це заміна вікна Google для демо-режиму: справжній вхід не відбувається, дані тестові.
-      </p>
-      <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row">
-        <a href={proceed} className={cn(buttonVariants({ size: "lg" }))}>
-          Продовжити як {DEMO_VISITOR.name}
-        </a>
-        <a href={cancel} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
-          Скасувати
-        </a>
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
+      <div className="flex w-full max-w-md flex-col gap-6 rounded-2xl bg-card p-6 text-card-foreground ring-1 ring-foreground/10 sm:p-10">
+        <div className="flex flex-col items-start gap-3">
+          <p className="eyebrow rounded-control border border-dashed border-control px-2.5 py-1.5 text-brand-text">
+            Демо-режим
+          </p>
+          <h1 className="text-h2">Вхід через Google</h1>
+          <p className="text-muted-foreground">
+            Це заміна вікна Google: справжній вхід не відбувається, дані тестові, у Google нічого не надсилається.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-lg bg-muted p-4">
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+          >
+            <UserRound className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold wrap-anywhere">{DEMO_VISITOR.name}</p>
+            <p className="text-sm wrap-anywhere text-muted-foreground">{DEMO_VISITOR.email}</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-3">
+          <a href={proceed} className={buttonVariants({ size: "lg" })}>
+            Продовжити як {DEMO_VISITOR.name}
+          </a>
+          <a href={cancel} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            Скасувати
+          </a>
+        </div>
       </div>
     </main>
   );

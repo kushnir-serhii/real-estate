@@ -1,12 +1,14 @@
+import { CircleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
+import { SIGN_IN_PAGE } from "@/constants/inner-pages";
 import { SIGN_IN_ERROR_GOOGLE, SIGN_IN_ERROR_MESSAGE } from "@/features/account/account-values";
 import { signInWithGoogle } from "@/features/account/actions";
 import { CopyLinkButton } from "@/features/account/copy-link-button";
+import { GoogleSubmitButton } from "@/features/account/google-submit-button";
 import { SignInMergeField } from "@/features/account/sign-in-merge-field";
 import { isAccountsEnabled } from "@/lib/auth/accounts";
 import { isInAppBrowser } from "@/lib/auth/in-app-browser";
@@ -33,37 +35,52 @@ const SignInPage = async ({ searchParams }: SignInPageProps) => {
   const inApp = isInAppBrowser((await headers()).get("user-agent"));
 
   return (
-    <div className="site-container py-12 sm:py-20">
-      <h1 className="text-h1">Вхід</h1>
-      <p className="mt-3 max-w-prose text-muted-foreground">Увійдіть, щоб обране було на всіх ваших пристроях.</p>
-
-      {failed && (
-        <p role="alert" className="mt-6 max-w-prose text-destructive">
-          {SIGN_IN_ERROR_MESSAGE}.
-        </p>
-      )}
-
-      {inApp ? (
-        <div className="mt-6 flex max-w-prose flex-col items-start gap-3">
-          <p role="status">Відкрийте сайт у звичайному браузері, щоб увійти через Google.</p>
-          <CopyLinkButton />
+    <div className="site-container flex justify-center py-10 sm:py-20">
+      <div className="flex w-full max-w-md flex-col gap-6 rounded-2xl bg-card p-6 text-card-foreground ring-1 ring-foreground/10 sm:p-10">
+        <div className="flex flex-col gap-3">
+          <p className="eyebrow text-brand-text">{SIGN_IN_PAGE.eyebrow}</p>
+          <h1 className="text-h1">{SIGN_IN_PAGE.title}</h1>
+          <p className="text-lg text-muted-foreground">{SIGN_IN_PAGE.lead}</p>
         </div>
-      ) : (
-        <form action={signInWithGoogle} className="mt-6 flex max-w-prose flex-col items-start gap-3">
-          <input type="hidden" name="next" value={safeNext} />
-          <SignInMergeField />
-          <Button type="submit" size="lg">
-            Увійти через Google
-          </Button>
-          <p className="text-sm text-muted-foreground">
-            Натискаючи, ви погоджуєтеся з{" "}
-            <Link href="/privacy" className="underline underline-offset-4">
-              Політикою конфіденційності
-            </Link>
-            .
+
+        {failed && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg bg-destructive/10 p-4 text-sm font-medium text-destructive"
+          >
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {SIGN_IN_ERROR_MESSAGE}.
           </p>
-        </form>
-      )}
+        )}
+
+        {inApp ? (
+          <div className="flex flex-col items-start gap-3 rounded-lg bg-muted p-4">
+            <div role="status" className="flex flex-col gap-1">
+              <p className="font-semibold">{SIGN_IN_PAGE.inAppTitle}</p>
+              <p className="text-sm text-muted-foreground">{SIGN_IN_PAGE.inAppText}</p>
+            </div>
+            <CopyLinkButton />
+          </div>
+        ) : (
+          <form action={signInWithGoogle} className="flex flex-col gap-4">
+            <input type="hidden" name="next" value={safeNext} />
+            <SignInMergeField />
+            <GoogleSubmitButton />
+            <p className="text-sm text-muted-foreground">
+              Натискаючи, ви погоджуєтеся з{" "}
+              <Link
+                href="/privacy"
+                className="rounded-control text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Політикою конфіденційності
+              </Link>
+              .
+            </p>
+          </form>
+        )}
+
+        <p className="border-t border-border pt-6 text-sm text-muted-foreground">{SIGN_IN_PAGE.optional}</p>
+      </div>
     </div>
   );
 };

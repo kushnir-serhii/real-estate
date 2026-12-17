@@ -48,6 +48,12 @@ describe("proxy on the demo driver", () => {
     expect(location(await updateSession(request("/sign-in")))).toBeNull();
   });
 
+  it("a session that ended elsewhere stays on /sign-in (no redirect loop with /account) and loses the hint", async () => {
+    const response = await updateSession(request("/sign-in?next=%2Faccount&ended=1", { ...(await visitorCookie()), [ACCOUNT_HINT_COOKIE]: "1" }));
+    expect(location(response)).toBeNull();
+    expect(setCookie(response)).toMatch(new RegExp(`${ACCOUNT_HINT_COOKIE}=;`));
+  });
+
   it("a signed-in visitor on /sign-in goes to a valid next, never to another origin or the plumbing", async () => {
     const cookies = await visitorCookie();
     expect(location(await updateSession(request("/sign-in?next=%2Fcatalog%3Fdeal%3Dsell%23x", cookies)))).toBe("/catalog?deal=sell");
