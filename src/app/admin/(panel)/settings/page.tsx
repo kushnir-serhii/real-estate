@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import { ExchangeRatesForm } from "@/features/admin/settings/exchange-rates-form";
 import { PropertiesSourceSection } from "@/features/admin/settings/properties-source-section";
 import { SettingsSection } from "@/features/admin/settings/settings-section";
+import { requireAdmin } from "@/lib/auth/admin-session";
 import { getSourceSwitchSummary } from "@/lib/db/admin-properties";
 import { getSettings } from "@/lib/db/settings";
 
 export const metadata: Metadata = { title: "Налаштування" };
 
-// The panel layout checks the admin session before this renders (same as the leads page).
 const AdminSettingsPage = async () => {
+  // Not only in the layout: a layout does not stop its page from rendering.
+  if (!(await requireAdmin()).ok) notFound();
   const [summary, settings] = await Promise.all([getSourceSwitchSummary(), getSettings()]);
   const rates = settings.exchange_rates;
 

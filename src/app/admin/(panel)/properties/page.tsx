@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AddPropertyAction } from "@/features/admin/properties/add-property-action";
 import { PropertiesFilters } from "@/features/admin/properties/properties-filters";
 import { propertiesHref } from "@/features/admin/properties/properties-params";
 import { PropertiesResults } from "@/features/admin/properties/properties-results";
 import { PropertiesSkeleton } from "@/features/admin/properties/properties-skeleton";
+import { requireAdmin } from "@/lib/auth/admin-session";
 import { adminPropertiesSearchParams, parseAdminPropertyFilters } from "@/lib/db/admin-property-filters";
 import type { AdminPropertySearchParams } from "@/lib/db/admin-property-filters";
 import { getSettings } from "@/lib/db/settings";
@@ -19,8 +20,9 @@ type AdminPropertiesPageProps = { searchParams: Promise<AdminPropertySearchParam
 const hasDefaultValues = (params: AdminPropertySearchParams) =>
   Object.values(params).some((v) => (Array.isArray(v) ? v.some((x) => x === "" || x === "all") : v === "" || v === "all"));
 
-// The panel layout checks the admin session before this renders (same as the leads page).
 const AdminPropertiesPage = async ({ searchParams }: AdminPropertiesPageProps) => {
+  // Not only in the layout: a layout does not stop its page from rendering.
+  if (!(await requireAdmin()).ok) notFound();
   const params = await searchParams;
   const filters = parseAdminPropertyFilters(params);
   // Clean shareable URL after a form submit; `redirect` replaces the history entry.

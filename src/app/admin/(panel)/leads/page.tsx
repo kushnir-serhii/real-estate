@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { LeadsFilters } from "@/features/admin/leads/leads-filters";
 import { leadsHref } from "@/features/admin/leads/leads-params";
 import { LeadsResults } from "@/features/admin/leads/leads-results";
 import { LeadsSkeleton } from "@/features/admin/leads/leads-skeleton";
+import { requireAdmin } from "@/lib/auth/admin-session";
 import { adminLeadsSearchParams, parseAdminLeadFilters } from "@/lib/db/admin-lead-filters";
 import type { AdminLeadSearchParams } from "@/lib/db/admin-lead-filters";
 
@@ -18,6 +19,8 @@ const hasEmptyValues = (params: AdminLeadSearchParams) =>
   Object.values(params).some((v) => (Array.isArray(v) ? v.includes("") : v === ""));
 
 const AdminLeadsPage = async ({ searchParams }: AdminLeadsPageProps) => {
+  // Not only in the layout: a layout does not stop its page from rendering.
+  if (!(await requireAdmin()).ok) notFound();
   const params = await searchParams;
   const filters = parseAdminLeadFilters(params);
   // Clean shareable URL after a form submit; `redirect` replaces the history entry.

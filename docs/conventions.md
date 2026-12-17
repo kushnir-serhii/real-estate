@@ -71,6 +71,12 @@ Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui 
 - Cron endpoints check `CRON_SECRET`.
 - Never log secrets or full personal data.
 
+## Security
+- Every admin page that loads data checks `requireAdmin()` itself before the first query (or in the cached loader it shares with `generateMetadata`). The panel layout is not enough: a layout does not stop its page from rendering. Server actions and route handlers do the same.
+- Public endpoints read JSON through `readJsonBody(request, maxBytes)`, never `request.json()`.
+- Response headers live in `src/constants/security-headers.ts`.
+- `pnpm audit --prod` must be clean. Floors for transitive packages go to `overrides` in `pnpm-workspace.yaml`, with the reason.
+
 ## Diagrams
 - A slice that changes a table, a data driver, a service client or one of the flows drawn in `docs/diagrams.md` updates that diagram and its «Blocks» row, runs `pnpm diagrams` and commits both `docs/diagrams.md` and `docs/diagrams.html`.
 - Every block has a `real` / `mock` / `seam` marker and a one-sentence «What it is» of at most 140 characters (it is the tooltip); the same block keeps the same name and sentence in every diagram.

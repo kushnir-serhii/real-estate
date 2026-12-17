@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getPropertiesByIds } from "@/lib/db/properties";
+import { readJsonBody } from "@/lib/http/read-json-body";
+
+/** 100 quoted uuids are ~4 KB. */
+const MAX_BODY_BYTES = 8 * 1024;
 
 const bodySchema = z.object({ ids: z.array(z.string().uuid()).max(100) });
 
@@ -11,13 +15,9 @@ const bodySchema = z.object({ ids: z.array(z.string().uuid()).max(100) });
  * client wants plain JSON with its own loading / error / retry states.
  */
 export const POST = async (request: Request) => {
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch {
-    return NextResponse.json({ error: "invalid body" }, { status: 400 });
-  }
-  const parsed = bodySchema.safeParse(json);
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) return NextResponse.json({ error: "invalid body" }, { status: body.status });
+  const parsed = bodySchema.safeParse(body.json);
   if (!parsed.success) return NextResponse.json({ error: "invalid body" }, { status: 400 });
 
   try {

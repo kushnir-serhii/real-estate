@@ -3,6 +3,7 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 import { toNextRedirects } from "./src/constants/redirects";
+import { SECURITY_HEADERS } from "./src/constants/security-headers";
 import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
 
 const nextConfig: NextConfig = {
@@ -10,6 +11,7 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   redirects: async () => toNextRedirects(),
+  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   turbopack: {
     rules: {
       "*.css": {

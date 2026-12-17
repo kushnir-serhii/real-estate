@@ -10,6 +10,7 @@ import { LeadSourceCard } from "@/features/admin/leads/lead-source-card";
 import { LeadTranscriptSection } from "@/features/admin/leads/lead-transcript-section";
 import type { LeadTranscriptLoad } from "@/features/admin/leads/lead-transcript-section";
 import { leadsHref } from "@/features/admin/leads/leads-params";
+import { requireAdmin } from "@/lib/auth/admin-session";
 import { parseAdminLeadFilters } from "@/lib/db/admin-lead-filters";
 import type { AdminLeadSearchParams } from "@/lib/db/admin-lead-filters";
 import { getAdminLead } from "@/lib/db/admin-leads";
@@ -21,8 +22,8 @@ type AdminLeadPageProps = {
   searchParams: Promise<AdminLeadSearchParams>;
 };
 
-/** One query per request for the metadata and the page. */
-const loadLead = cache(getAdminLead);
+/** Admins only (a layout does not stop its page from rendering). One query per request for the metadata and the page. */
+const loadLead = cache(async (id: string) => ((await requireAdmin()).ok ? getAdminLead(id) : null));
 
 /** Only after the admin-checked lead load. A failure shows in the section; the lead stays on screen. */
 const loadTranscript = async (leadId: string): Promise<LeadTranscriptLoad> => {

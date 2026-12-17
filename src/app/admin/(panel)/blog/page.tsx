@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -16,13 +16,15 @@ import {
 import type { PostsSearchParams } from "@/features/admin/blog/posts-params";
 import { PostsResults } from "@/features/admin/blog/posts-results";
 import { PostsSkeleton } from "@/features/admin/blog/posts-skeleton";
+import { requireAdmin } from "@/lib/auth/admin-session";
 
 export const metadata: Metadata = { title: "Блог" };
 
 type AdminBlogPageProps = { searchParams: Promise<PostsSearchParams> };
 
-// The panel layout checks the admin session before this renders (same as the properties page).
 const AdminBlogPage = async ({ searchParams }: AdminBlogPageProps) => {
+  // Not only in the layout: a layout does not stop its page from rendering.
+  if (!(await requireAdmin()).ok) notFound();
   const params = await searchParams;
   const filters = parsePostsFilters(params);
   // Clean shareable URL after a form submit; `redirect` replaces the history entry.
