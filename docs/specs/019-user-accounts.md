@@ -1,6 +1,6 @@
 # 019 — Visitor accounts with Google: saved properties on every device
 
-**Status:** draft · **Depends on:** 018 · **Route(s):** `/sign-in`, `/auth/callback`, `/account`, `/favorites`
+**Status:** in-progress · **Depends on:** 018 · **Route(s):** `/sign-in`, `/auth/callback`, `/account`, `/favorites`
 
 ## Goal
 A visitor signs in with Google in one click and their saved properties («Обране») follow them to every device and browser. Without an account everything works as now (the list lives in the browser); an account only adds sync, so signing in stays optional and never blocks browsing or leaving a lead.
@@ -107,15 +107,19 @@ Google only, on purpose: no passwords, no confirmation or reset emails, so no ma
 - No mail service is needed. None of this blocks the build: everything runs on the demo driver.
 
 ## Open questions
-Each with the recommended answer; settled in the up-front round of `/run-impl`.
-1. After sign-out, clear the browser's saved list (recommended, shared computers) or keep it as a local list?
-2. On sign-in, merge the browser list into the account silently (recommended) or ask («Додати 3 збережені об'єкти до акаунта?»)?
-3. Entry points: header + prompt on `/favorites` (recommended), or also a hint the first time someone presses a heart («Збережено на цьому пристрої. Увійдіть, щоб бачити на всіх»)?
-4. Blocking email sign-ups: «Confirm email» on (recommended: zero code), or also a `before_user_created` auth hook that rejects every provider except Google (strict, but it must let dashboard-created admins through)?
-5. Delete account in the UI (recommended — expected by users and Google's consent review) or on request to the agency?
-6. Visitors without a Google account (or in an in-app browser) keep a local list only; fine until 020 (recommended), or is email sign-in needed from the start?
-7. URLs `/sign-in`, `/account` in English (recommended, matches `/favorites`, `/catalog`) or Ukrainian slugs?
+**Decided (2026-12-17, the user took every recommended answer):**
+1. Sign-out clears the browser's saved list; the account keeps it.
+2. On sign-in the browser list is merged into the account silently.
+3. Entry points: the header and a prompt on `/favorites`. No hint on the first heart.
+4. Email sign-ups are blocked by «Confirm email» only, no auth hook.
+5. «Видалити акаунт» is in the UI.
+6. Visitors without Google (or in an in-app browser) keep the local list.
+7. English URLs: `/sign-in`, `/account`.
+8. No Playwright UI check at the end: the design is still being worked on. Colors and styles are checked against the tokens instead.
+
+**Decided while planning:** the public demo runs on Vercel, where memory is per instance. An instance that has never seen a demo account answers «no record» (`ids: null`) instead of an empty list, and the client then sends its own list back (merge) rather than wiping the visitor's hearts.
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-17 | — | approved, `ready` → `in-progress` | open questions settled with the recommended answers |
