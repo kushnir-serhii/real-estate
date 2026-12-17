@@ -14,9 +14,6 @@ export type AiConversation = Tables["ai_conversations"]["Row"];
 export type AiMessage = Tables["ai_messages"]["Row"];
 export type AiMessageRole = AiMessage["role"];
 
-/** Roles allowed by the table's check constraint. */
-export const AI_MESSAGE_ROLES = ["user", "assistant", "tool"] as const satisfies readonly AiMessageRole[];
-
 export type NewAiMessage = Pick<Tables["ai_messages"]["Insert"], "role" | "content" | "data" | "client_message_id">;
 export type NewAiConversation = {
   pageUrl?: string | null;

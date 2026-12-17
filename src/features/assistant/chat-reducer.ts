@@ -13,8 +13,6 @@ export type ReplyState =
   | { status: "error"; message: string }
   | { status: "limit"; reason: AssistantLimitReason };
 
-export type ReplyStatus = ReplyState["status"];
-
 export type UserMessage = { id: string; role: "user"; text: string };
 
 /** One piece of a reply, in the order it arrived: property results come before the text about them. */

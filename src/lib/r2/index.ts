@@ -1,1 +1,1 @@
-export { deleteObjects, isR2Fixture, putObject } from "./client";
+export { deleteObjects, putObject } from "./client";

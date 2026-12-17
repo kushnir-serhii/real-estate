@@ -48,8 +48,6 @@ export const leadFormSchema = z.discriminatedUnion("kind", [propertyRequestSchem
   error: LEAD_MESSAGES.generic,
 });
 
-export type LeadFormData = z.output<typeof leadFormSchema>;
-
 const UTM_MAX_KEYS = 10;
 const UTM_MAX_LENGTH = 200;
 

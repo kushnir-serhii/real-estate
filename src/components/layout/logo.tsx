@@ -54,7 +54,7 @@ export const Logo = ({
         <>
           <span aria-hidden="true" className={cn("logo-rule", nameClass)} />
           <span aria-hidden="true" className={cn("logo-wordmark flex flex-col", nameClass)}>
-            <span>DIPLOMAT</span>
+            <span>DIPLOMAT</span>{" "}
             <span>HALL</span>
           </span>
         </>

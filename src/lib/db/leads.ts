@@ -7,12 +7,6 @@ import type { Database } from "@/lib/supabase/database.types";
 type Enums = Database["public"]["Enums"];
 
 export const LEAD_KINDS = ["property_request", "general", "ai"] as const satisfies readonly Enums["lead_kind"][];
-export const DELIVERY_STATUSES = [
-  "pending",
-  "sent",
-  "failed",
-  "skipped",
-] as const satisfies readonly Enums["delivery_status"][];
 
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) =>

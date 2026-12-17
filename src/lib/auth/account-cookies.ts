@@ -16,10 +16,6 @@ export const setAccountHint = async ({ mergePending = false } = {}): Promise<voi
   (await cookies()).set(ACCOUNT_HINT_COOKIE, mergePending ? ACCOUNT_HINT_MERGE_VALUE : ACCOUNT_HINT_VALUE, ACCOUNT_HINT_SET_OPTIONS);
 };
 
-export const clearAccountHint = async (): Promise<void> => {
-  (await cookies()).set(ACCOUNT_HINT_COOKIE, "", ACCOUNT_HINT_CLEAR_OPTIONS);
-};
-
 /** Ends the visitor's side in the browser: drops the hint and tells the store to empty its local list. */
 export const markSignedOut = async (reason: SignedOutReason = "out"): Promise<void> => {
   const jar = await cookies();

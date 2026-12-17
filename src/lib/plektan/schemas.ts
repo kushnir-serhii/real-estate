@@ -256,7 +256,6 @@ export const searchResponseSchema = z
     totalRows: numberField,
   })
   .transform(({ data, totalRows }) => ({ data, totalRows: totalRows ?? data.length }));
-export type PlektanSearchResponse = z.output<typeof searchResponseSchema>;
 
 /** `view` returns the card itself, or `{ data: card }`. */
 export const viewResponseSchema = z.unknown().transform(unwrapData).pipe(viewItemSchema);

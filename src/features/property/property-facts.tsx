@@ -47,18 +47,19 @@ export const PropertyFacts = ({ rows }: PropertyFactsProps) => {
           return (
             <div
               key={row.label}
-              className="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10"
+              className="flex min-w-0 flex-col gap-1 rounded-2xl bg-card p-4 ring-1 ring-foreground/10"
             >
-              <span
-                aria-hidden="true"
-                className="flex size-9 items-center justify-center rounded-control bg-secondary text-brand-text"
-              >
-                <Icon className="size-4" />
-              </span>
-              <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                <dd className="font-semibold break-words tabular-nums">{row.value}</dd>
-              </div>
+              {/* the icon sits in the <dt>: a <dl> group may only hold <dt> and <dd> */}
+              <dt className="flex flex-col gap-3 text-sm text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="flex size-9 items-center justify-center rounded-control bg-secondary text-brand-text"
+                >
+                  <Icon className="size-4" />
+                </span>
+                {row.label}
+              </dt>
+              <dd className="font-semibold break-words tabular-nums">{row.value}</dd>
             </div>
           );
         })}

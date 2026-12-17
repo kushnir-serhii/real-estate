@@ -218,8 +218,6 @@ export const PropertyGallery = ({ photos, title, propertyId }: PropertyGalleryPr
           {photos.map((photo, i) => (
             <li
               key={photo.id}
-              role="group"
-              aria-roledescription="слайд"
               aria-label={`${i + 1} з ${count}`}
               className="aspect-4/3 w-full shrink-0 snap-start snap-always sm:aspect-3/2"
             >

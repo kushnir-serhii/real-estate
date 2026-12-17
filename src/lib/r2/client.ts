@@ -54,8 +54,6 @@ const getBinding = async (): Promise<R2BucketBinding | null> => {
   }
 };
 
-export const isR2Fixture = (): boolean => readConfig() === null;
-
 let cached: { config: R2Config; client: S3Client } | null = null;
 
 const getClient = (config: R2Config): S3Client => {
