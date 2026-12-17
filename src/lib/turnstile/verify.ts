@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { isDemoMode } from "@/lib/data-driver";
+
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TIMEOUT_MS = 5000;
 
@@ -44,6 +46,18 @@ export const verifyTurnstileWith = async (
   }
 };
 
+let warned = false;
+
+/** A forgotten key must not go unnoticed on a real site. It still passes: refusing would lose every lead. */
+const warnIfUnprotected = (secret: string | undefined): void => {
+  if (warned || process.env.NODE_ENV !== "production" || isDemoMode() || (secret ?? "").trim() !== "") return;
+  warned = true;
+  console.error("[turnstile] TURNSTILE_SECRET_KEY is empty in production: the forms and the assistant have no bot check");
+};
+
 /** Secret is read on every call so tests and scripts can change env. */
-export const verifyTurnstile = (token: string, remoteIp?: string): Promise<boolean> =>
-  verifyTurnstileWith({ secret: process.env.TURNSTILE_SECRET_KEY }, token, remoteIp);
+export const verifyTurnstile = (token: string, remoteIp?: string): Promise<boolean> => {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  warnIfUnprotected(secret);
+  return verifyTurnstileWith({ secret }, token, remoteIp);
+};

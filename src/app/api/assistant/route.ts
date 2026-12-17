@@ -3,18 +3,18 @@ import { NextResponse } from "next/server";
 import { assistantRequestSchema, encodeAssistantEvent } from "@/features/assistant/assistant-events";
 import { getClientIp } from "@/features/assistant/assistant-limits";
 import { runAssistantTurn } from "@/features/assistant/run-assistant-turn";
+import { readJsonBody } from "@/lib/http/read-json-body";
+
+/** The longest message the schema accepts (10 000 characters, up to 6 bytes each when escaped) plus the other fields. */
+const MAX_BODY_BYTES = 96 * 1024;
 
 export const dynamic = "force-dynamic";
 
 /** One visitor message in, an NDJSON stream of assistant events out (spec 010). */
 export const POST = async (request: Request) => {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
-  }
-  const parsed = assistantRequestSchema.safeParse(body);
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) return NextResponse.json({ error: "invalid_body" }, { status: body.status });
+  const parsed = assistantRequestSchema.safeParse(body.json);
   if (!parsed.success) return NextResponse.json({ error: "invalid_body" }, { status: 400 });
 
   const turn = runAssistantTurn({
