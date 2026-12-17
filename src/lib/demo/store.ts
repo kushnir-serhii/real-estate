@@ -20,7 +20,13 @@ export type DemoData = {
   ai_messages: Tables["ai_messages"]["Row"][];
   ai_usage: Tables["ai_usage"]["Row"][];
   admins: Tables["admins"]["Row"][];
+  favorites: Tables["favorites"]["Row"][];
+  /** Visitor accounts (spec 019): what `auth.users` holds in Supabase; a record also means the visitor's favorites are known to this process. */
+  visitors: DemoVisitor[];
 };
+
+/** `sessionVersion` is bumped by «sign out everywhere»: a cookie with an older version stops working. */
+export type DemoVisitor = { userId: string; email: string; name: string; sessionVersion: number };
 
 const STORE_KEY = "__demoStore";
 

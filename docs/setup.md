@@ -89,6 +89,7 @@ Migrations to apply (in order; add new ones here when a spec adds them):
 | `20261105120000_blog.sql` | 015 | [ ] |
 | `20261112120000_leads_telegram_alerted_at.sql` | 017 | [ ] |
 | `20261115120000_property_exclusive.sql` | 021 | [ ] |
+| `20261217120000_favorites.sql` | 019 | [ ] |
 
 ### 4. Check
 - Dashboard → Advisors → Security: no "RLS disabled" warnings.
@@ -104,6 +105,7 @@ Email + password sign-in; no SMTP needed. On the demo driver sign-in is one clic
 
 ### Auth settings (Supabase dashboard)
 - Authentication → Sign In / Providers → turn **off** "Allow new users to sign up". Keep the **Email** provider on with password sign-in.
+  - **Changes when visitor accounts are on (spec 019):** Google creates the visitor's account on the first sign-in, and that needs sign-ups **on** globally. Then turn on "Confirm email" (Authentication → Sign In / Providers → Email): no mail service sends the confirmation, so an email sign-up through the public API can never sign in. Admins are created as below with "Auto Confirm User". The Google provider steps come with the sign-in itself (spec 019, slice 2).
 - Authentication → URL Configuration: Site URL = the production domain; Redirect URLs = the production domain and `http://localhost:3000`.
 
 ### Add an admin

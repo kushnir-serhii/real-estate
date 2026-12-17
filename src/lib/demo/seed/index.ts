@@ -1,5 +1,6 @@
 import type { Database } from "@/lib/supabase/database.types";
 import { DEMO_ADMIN } from "../session";
+import { DEMO_VISITOR } from "../visitor-session";
 import type { DemoData } from "../store";
 import { SEED_AGENT_KEYS, SEED_AGENTS } from "./agents";
 import { buildSeedLeads } from "./leads";
@@ -38,6 +39,13 @@ export const EXCLUSIVE_SEED_SLUGS: ReadonlySet<string> = new Set([
   "budynok-u-feofanii-akademika-zabolotnoho-9e4b60",
   "3-kimnatna-kvartyra-shevchenkivskyi-hlybochytska-7f30c4",
 ]);
+
+/** What the seeded demo visitor has saved, newest first. */
+const SEED_VISITOR_FAVORITE_SLUGS = [
+  "pentkhaus-z-terasoiu-holosiiv-7d02ef",
+  "prostorii-budynok-u-kozyni-8a52b6",
+  "3-kimnatna-kvartyra-shevchenkivskyi-hlybochytska-7f30c4",
+] as const;
 
 /** All demo data as of `now`: relative dates in the seed become absolute here. */
 export const buildDemoSeed = (now: number): DemoData => {
@@ -134,5 +142,12 @@ export const buildDemoSeed = (now: number): DemoData => {
     admins: [
       { user_id: DEMO_ADMIN.userId, email: DEMO_ADMIN.email, created_at: nowIso },
     ],
+    visitors: [{ ...DEMO_VISITOR, sessionVersion: 0 }],
+    // The demo visitor's saved properties, newest first: published ones only.
+    favorites: SEED_VISITOR_FAVORITE_SLUGS.map((slug, index) => {
+      const property_id = idBySlug.get(slug);
+      if (!property_id) throw new Error(`Demo seed: favourite for unknown property "${slug}"`);
+      return { user_id: DEMO_VISITOR.userId, property_id, created_at: daysAgo(now, index + 1) };
+    }),
   };
 };

@@ -841,7 +841,7 @@ insert into public.post_properties (post_id, property_id, position) values
   ('00000000-0000-4000-8003-000000000008', '00000000-0000-4000-8001-000000000001', 0);
 
 -- auth users (LOCAL ONLY, never run against production) -------------------------------------------
--- demo@example.com / admin12345 is the admin (the `admins` row below); user@example.com / user12345 is signed up but NOT an admin.
+-- demo@example.com / admin12345 is the admin (the `admins` row below); user@example.com / user12345 is signed up but NOT an admin; visitor@example.com is a visitor who signed in with Google (no password).
 -- All token columns are '' (not null) or GoTrue fails to sign in.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -854,17 +854,28 @@ insert into auth.users (
     '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated',
     'user@example.com', crypt('user12345', gen_salt('bf')), now(),
-    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '');
+    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000000c1', 'authenticated', 'authenticated',
+    'visitor@example.com', '', now(),
+    '{"provider":"google","providers":["google"]}', '{"iss":"https://accounts.google.com","sub":"108000000000000000001","email":"visitor@example.com","email_verified":true,"full_name":"Demo Visitor","name":"Demo Visitor","provider_id":"108000000000000000001"}', now(), now(), '', '', '', '', '', '', '', '');
 
 insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
   ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b1',
     '{"sub":"00000000-0000-4000-8000-0000000000b1","email":"demo@example.com","email_verified":true}', 'email', now(), now(), now()),
   ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000b2',
-    '{"sub":"00000000-0000-4000-8000-0000000000b2","email":"user@example.com","email_verified":true}', 'email', now(), now(), now());
+    '{"sub":"00000000-0000-4000-8000-0000000000b2","email":"user@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('108000000000000000001', '00000000-0000-4000-8000-0000000000c1',
+    '{"iss":"https://accounts.google.com","sub":"108000000000000000001","email":"visitor@example.com","email_verified":true,"full_name":"Demo Visitor","name":"Demo Visitor","provider_id":"108000000000000000001"}', 'google', now(), now(), now());
 
 -- admins ------------------------------------------------------------------------------------------
 insert into public.admins (user_id, email, created_at) values
   ('00000000-0000-4000-8000-0000000000b1', 'demo@example.com', now());
+
+-- favorites (the demo visitor's saved properties) -------------------------------------------------
+insert into public.favorites (user_id, property_id, created_at) values
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8001-000000000004', now() - interval '1 day'),
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8001-000000000016', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8001-000000000036', now() - interval '3 days');
 
 -- leads -------------------------------------------------------------------------------------------
 insert into public.leads (id, client_request_id, created_at, updated_at, consent_at, plektan_error, plektan_item_id, plektan_next_attempt_at, plektan_alerted_at, telegram_alerted_at, telegram_error, telegram_next_attempt_at, utm, email, message, payload, page_url, property_id, kind, name, phone, plektan_status, plektan_attempts, telegram_status, telegram_attempts) values
