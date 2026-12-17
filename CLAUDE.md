@@ -25,6 +25,7 @@ pnpm perf         # speed baseline on a local production build (LCP, CLS, JS), s
 pnpm seed:sql     # regenerate supabase/seed.sql from src/lib/demo/seed (a test fails on drift)
 pnpm diagrams     # regenerate docs/diagrams.html from docs/diagrams.md (a test fails on drift)
 pnpm preview      # build for Cloudflare (OpenNext) and run in workerd locally
+pnpm smoke        # status codes of the main routes on a running `pnpm preview` (CI runs it on the Worker build)
 pnpm ui-check     # Playwright UI check, see docs/process.md → step 8
 ```
 

@@ -79,6 +79,10 @@ Arguments: none (next slice from the plan) · `005` (next open slice of that spe
 
 Scope changes go into the spec first, then into the code.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every PR and on `main`, without secrets: `pnpm audit --prod`; typecheck, lint, tests, the Worker build and `pnpm smoke` on it; and the migrations, RLS and driver contract tests on a throwaway local Supabase (locally those tests are skipped without Docker). Merge only when it is green.
+
 ## Other commands you can give
 
 - `spec <topic>`: draft a new spec from the template for review. No code.
