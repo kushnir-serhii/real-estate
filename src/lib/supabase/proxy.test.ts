@@ -48,6 +48,14 @@ describe("proxy on the demo driver", () => {
     expect(location(await updateSession(request("/sign-in")))).toBeNull();
   });
 
+  it("a signed-in visitor on /sign-in goes to a valid next, never to another origin or the plumbing", async () => {
+    const cookies = await visitorCookie();
+    expect(location(await updateSession(request("/sign-in?next=%2Fcatalog%3Fdeal%3Dsell%23x", cookies)))).toBe("/catalog?deal=sell");
+    for (const next of ["//evil.com", "https%3A%2F%2Fevil.com", "%2F%5Cevil.com", "%2Fauth%2Fcallback", "%2Fsign-in"]) {
+      expect(location(await updateSession(request(`/sign-in?next=${next}`, cookies)))).toBe("/account");
+    }
+  });
+
   it("the admin cookie is no visitor session, and the visitor cookie is no admin session", async () => {
     const admin = { [DEMO_COOKIE_NAME]: await signDemoSession() };
     expect(location(await updateSession(request("/account", admin)))).toMatch(/^\/sign-in/);

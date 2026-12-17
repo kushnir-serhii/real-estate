@@ -117,6 +117,38 @@ Email + password sign-in; no SMTP needed. On the demo driver sign-in is one clic
    ```
 To remove access: `delete from public.admins where email = '...';`. Password reset: Authentication → Users → the user → Send password recovery, or set a new password there.
 
+## Visitor accounts: sign in with Google (spec 019)
+
+Visitors sign in with Google in one click; their saved properties («Обране») then follow them to every device. It is optional: with `NEXT_PUBLIC_ACCOUNTS=off` (or empty on the `supabase` driver) there is no sign-in entry anywhere, `/sign-in` and `/account` are 404 and favourites stay in the browser. On the **demo driver** it works with no setup: «Увійти через Google» opens a stub consent page (`/demo/google`), and accounts live in memory like the rest of the demo. No mail service is needed: Google has verified the address, there are no passwords.
+
+### 1. Migration
+Apply `20261217120000_favorites.sql` (table above). It creates `favorites` with row-level security (a user sees and changes only their own rows; nothing for anonymous callers) and a trigger that caps a user at 100 saved properties.
+
+### 2. Google Cloud (console.cloud.google.com)
+1. Create a project (or use the one you already have) → **APIs & Services → OAuth consent screen**: user type **External**; app name «Diplomat Hall»; logo; support email; **Authorized domains**: the site's domain and `supabase.co`; **Application home page** = the site; **Privacy policy** = `https://<site>/privacy`.
+2. Scopes: only `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile` (the defaults; nothing sensitive, so no Google verification is needed except to show the logo).
+3. **Publish the app** (Publishing status: In production). While it is in «Testing», only listed test users can sign in.
+4. **Credentials → Create credentials → OAuth client ID → Web application**:
+   - **Authorized JavaScript origins:** `https://<site>` and, for local tests, `http://localhost:3000`.
+   - **Authorized redirect URIs:** `https://<project-ref>.supabase.co/auth/v1/callback` (the Supabase project's URL, Settings → API → Project URL, plus `/auth/v1/callback`) and, for the local Supabase, `http://127.0.0.1:54321/auth/v1/callback`.
+5. Copy the **Client ID** and **Client secret**.
+
+### 3. Supabase dashboard (production)
+- Authentication → Sign In / Providers → **Google**: enable, paste the Client ID and the Client secret. Leave «Skip nonce checks» off and «Allow users without an email» off.
+- Authentication → Sign In / Providers → **Email → Confirm email: on**, and **Allow new users to sign up: on**. (Google creates the visitor's account on the first sign-in, which needs sign-ups on. An email sign-up through the public API then can never sign in, because the confirmation is never sent. Admins are still created by hand with «Auto Confirm User».)
+- Authentication → URL Configuration: **Site URL** = `https://<site>`; **Redirect URLs** = `https://<site>/auth/callback` (and `http://localhost:3000/auth/callback` for local work). The redirect list is exact, not a pattern.
+
+### 4. Env
+- `NEXT_PUBLIC_ACCOUNTS=google` in production (it is inlined at build time: rebuild after a change).
+- `NEXT_PUBLIC_SITE_URL=https://<site>` must be set: the OAuth redirect is built from it, never from the request's `Host` header.
+- Only to try the real Google flow against the **local** Supabase: `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET` in the shell that runs `supabase start` (`supabase/config.toml` reads them; unset, the stack still starts). Then `DATA_DRIVER=supabase`, `NEXT_PUBLIC_ACCOUNTS=google` and the local Supabase keys in `.env.local`.
+
+### 5. Things to know
+- Google's consent screen names the Supabase domain (`<project-ref>.supabase.co`), not the site, unless you buy a Supabase **custom domain** (paid add-on). The app name and logo come from the Google consent screen.
+- **Preview deployments** (`*.workers.dev`, branch URLs): signing in there sends the visitor back to the production domain, where the sign-in cookie doesn't exist, so it fails; Supabase also only redirects to the URLs listed above. Test Google sign-in on the production domain or on localhost; previews browse as anonymous visitors.
+- In-app browsers (Instagram, Facebook, Telegram, TikTok): Google refuses OAuth there, so `/sign-in` shows «Відкрийте сайт у звичайному браузері» instead of the button. Telegram's own browser often can't be told apart; a visitor there who signs in anyway sees Google's error.
+- A visitor deleting their account (`/account`) removes the user and their saved properties; leads they sent stay (they aren't linked to the account). An admin's account can't be deleted from `/account`.
+
 ## Leads: Telegram, Turnstile, Plektan (spec 006)
 
 A lead is always saved in Supabase first. Then, after the response, it goes to Plektan (`addAdvert`) and to the managers' Telegram chat. A channel whose keys are empty is marked `skipped` (never a fake `sent`). For local work `PLEKTAN_LEADS_FIXTURE=ok|fail` and `TELEGRAM_FIXTURE=ok|fail` switch on a fake transport per channel; never set them in production.

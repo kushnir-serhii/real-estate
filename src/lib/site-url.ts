@@ -13,13 +13,18 @@ const parse = (value: string): URL | null => {
 /**
  * The site's public origin (canonical URLs, metadataBase, sitemap). Falls back to localhost for local work.
  * A production build without a valid `NEXT_PUBLIC_SITE_URL` fails on the `supabase` driver (set `SEO_ALLOW_LOCALHOST=1`
- * for local builds); on the `demo` driver it falls back to localhost (the build guard warns once).
+ * for local builds); on the `demo` driver it falls back to the project's Vercel domain when deployed there
+ * (`VERCEL_PROJECT_PRODUCTION_URL`, set by Vercel, server only), else to localhost (the build guard warns once).
  */
 export const getSiteUrl = (env: Record<string, string | undefined> = process.env): string => {
   // Read literally so Next inlines it into client bundles too.
   const configured = (env === process.env ? process.env.NEXT_PUBLIC_SITE_URL : env.NEXT_PUBLIC_SITE_URL)?.trim();
   const parsed = configured ? parse(configured) : null;
   if (parsed) return parsed.origin;
+
+  const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const vercel = vercelHost && resolveDataDriverFromEnv(env) === "demo" ? parse(`https://${vercelHost}`) : null;
+  if (vercel) return vercel.origin;
 
   const isProductionBuild = env.NODE_ENV === "production" && env.NEXT_PHASE === "phase-production-build";
   if (isProductionBuild && env.SEO_ALLOW_LOCALHOST !== "1") {

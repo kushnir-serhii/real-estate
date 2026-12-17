@@ -378,9 +378,9 @@ classDiagram
 
 ## 4. Domain model
 
-All 12 tables of `supabase/migrations/` and the 7 enums they use, with key columns only: ids, foreign keys, status and enum columns, delivery columns and the Plektan-owned columns. Every table is `real`: it lives in Supabase Postgres. In demo mode the same row types, taken from `src/lib/supabase/database.types.ts`, live in the in-memory store, and the demo drivers apply the RLS rule written in the note of each table.
+All 13 tables of `supabase/migrations/` and the 7 enums they use, with key columns only: ids, foreign keys, status and enum columns, delivery columns and the Plektan-owned columns. Every table is `real`: it lives in Supabase Postgres. In demo mode the same row types, taken from `src/lib/supabase/database.types.ts`, live in the in-memory store, and the demo drivers apply the RLS rule written in the note of each table.
 
-How to read it: `PK` primary key, `FK` foreign key, `PLEKTAN` a column owned by the Plektan integration: synced data that the admin does not edit while the properties source is `plektan`, or the state of sending a lead to Plektan. Three more columns hold a value from a fixed list that is a `check` constraint, not an enum: `posts.category`, `posts.status` and `ai_messages.role`. `admins.user_id` points to `auth.users` of Supabase Auth, which is not a public table. Three kinds of RLS rule appear in the notes: public read, admin only (an admin reads through `is_admin()`), and service role only (no policy, no grant).
+How to read it: `PK` primary key, `FK` foreign key, `PLEKTAN` a column owned by the Plektan integration: synced data that the admin does not edit while the properties source is `plektan`, or the state of sending a lead to Plektan. Three more columns hold a value from a fixed list that is a `check` constraint, not an enum: `posts.category`, `posts.status` and `ai_messages.role`. `admins.user_id` and `favorites.user_id` point to `auth.users` of Supabase Auth, which is not a public table. Four kinds of RLS rule appear in the notes: public read, admin only (an admin reads through `is_admin()`), the caller's own rows (`favorites`, matched to `auth.uid()`), and service role only (no policy, no grant).
 
 ```mermaid
 classDiagram
@@ -512,6 +512,11 @@ classDiagram
         +bigint output_tokens
         +numeric cost_usd
     }
+    class favorites["favorites [real]"]:::real {
+        +uuid user_id PK
+        +uuid property_id PK
+        +timestamptz created_at
+    }
     class posts["posts [real]"]:::real {
         +uuid id PK
         +text slug
@@ -535,6 +540,7 @@ classDiagram
     agents "0..1" <-- "0..*" posts : author_agent_id
     posts "1" --> "0..*" post_properties : post_id
     properties "1" --> "0..*" post_properties : property_id
+    properties "1" --> "0..*" favorites : property_id
 
     property_source <.. agents
     property_source <.. properties
@@ -556,6 +562,7 @@ classDiagram
     note for ai_conversations "RLS: service role only. No policy and no grant."
     note for ai_messages "RLS: service role only. No policy and no grant."
     note for ai_usage "RLS: service role only. No policy and no grant."
+    note for favorites "RLS: a signed-in user reads, adds and removes only their own rows; at most 100 per user; nothing for the public."
     note for posts "RLS: public read of published posts. Writes: service role."
     note for post_properties "RLS: public read of links of published posts. Writes: service role."
 
@@ -582,6 +589,7 @@ classDiagram
 | `ai_messages` | real | The transcript of an assistant chat: user, assistant and tool messages, deleted with the conversation. | `supabase/migrations/20261029150000_ai_assistant.sql`, `20261104120000_ai_limits.sql` |
 | `ai_usage` | real | One row per month with the tokens and the cost spent on the assistant, used for the monthly spend cap. | `supabase/migrations/20261104120000_ai_limits.sql` |
 | `posts` | real | Blog posts in Markdown with a category, tags, a cover, an author and a draft or published status. | `supabase/migrations/20261105120000_blog.sql` |
+| `favorites` | real | The properties a signed-in visitor saved, up to 100 each; a user sees and changes only their own rows. | `supabase/migrations/20261217120000_favorites.sql` |
 | `post_properties` | real | Up to three related properties per blog post, in order. | `supabase/migrations/20261105120000_blog.sql` |
 
 ## 5. Public read on each driver
@@ -1219,3 +1227,95 @@ sequenceDiagram
 | `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the Worker binding or the S3 API writes them. | `src/lib/r2/client.ts`, `R2_*`, `PHOTOS_BUCKET` |
 | `photos` | mock | Photos uploaded in the demo admin, kept in memory and served by a demo route; the limit is set by an env variable. | `src/lib/demo/photos.ts`, `DEMO_UPLOAD_MAX_MB` |
 | `photourl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
+
+## 13. Visitor sign-in with Google and saved properties
+
+A visitor can sign in with Google so that the saved properties («Обране») follow them to every device. The list always lives in the browser; with an account it is also kept in the `favorites` table. The sign-in form, the callback, the account API and the proxy are the same on both drivers; `getUserAuthDriver()` picks the side by `isDemoMode()`. On `supabase` Google's real account picker is used and Supabase Auth keeps the session (PKCE). On `demo` a stub consent page replaces Google, a state nonce guards the callback against a forged request, and accounts live in memory. When the accounts flag is off, none of this is reachable and favourites stay local. Admins and visitors are separate: the admin sign-in is diagram 12.
+
+```mermaid
+sequenceDiagram
+    actor visitor as Visitor
+    participant favstore as Favorites store [seam]
+    participant app as Next.js app [seam]
+    participant accountguard as Account proxy [seam]
+    participant usersession as user-session.ts [seam]
+    participant visitorauth as Supabase Auth with Google [real]
+    participant google as Google sign-in [real]
+    participant stub as Demo consent page [mock]
+    participant visitorsession as Demo visitor cookie [mock]
+    participant facade as Data facades [seam]
+    participant pg as Postgres with RLS [real]
+    participant store as Demo store and seed [mock]
+
+    visitor->>favstore: saves properties, kept in localStorage
+    visitor->>app: GET /sign-in
+    app->>accountguard: proxy refreshes the session on account paths
+    accountguard-->>visitor: a signed-in visitor goes on to next or /account
+    visitor->>app: submit the form: next and the browser's saved ids
+    app->>app: next must be a same-origin path, ids packed into the short-lived cookie dh_merge
+    alt DATA_DRIVER=supabase
+        app->>visitorauth: signInWithOAuth, redirect to the site URL and /auth/callback
+        visitorauth-->>visitor: Google URL, PKCE verifier kept in a cookie
+        visitor->>google: pick an account, approve name and email
+        google-->>visitorauth: the visitor approved
+        visitorauth-->>visitor: redirect to /auth/callback with a code
+    else DATA_DRIVER=demo
+        app->>stub: state nonce in a cookie and in the stub URL
+        visitor->>stub: Continue as Demo Visitor, or Cancel
+        stub-->>visitor: redirect to /auth/callback with the demo code and the state
+    end
+
+    visitor->>app: GET /auth/callback
+    alt DATA_DRIVER=supabase
+        app->>visitorauth: exchangeCodeForSession
+        visitorauth-->>app: session cookies, the account is created on the first sign-in
+    else DATA_DRIVER=demo
+        app->>visitorsession: check the state, sign the visitor cookie
+        visitorsession-->>app: httpOnly cookie demo_visitor_session
+    end
+    Note over app,visitor: A cancelled or failed callback goes to /sign-in with the error. A forged callback without the state fails the same way
+    app->>facade: mergeUserFavorites(userId, ids from dh_merge)
+    alt DATA_DRIVER=supabase
+        facade->>pg: insert into favorites as the visitor, the oldest dropped past 100
+        pg-->>facade: the merged list
+    else DATA_DRIVER=demo
+        facade->>store: union in the in-memory store
+        store-->>facade: the merged list
+    end
+    Note over app,facade: A failed merge never fails the sign-in
+    app-->>visitor: redirect to next, cookie dh_account set as the signed-in hint
+
+    visitor->>favstore: opens any page with the hint cookie
+    favstore->>app: GET /api/account/favorites
+    app->>usersession: getUserSession(), 401 when anonymous
+    app->>facade: listUserFavorites(userId)
+    facade-->>app: ids newest first, or null on the demo driver when this instance has no record
+    app-->>favstore: ids, and the store replaces its list, or sends its own list back when null
+    visitor->>favstore: taps a heart
+    favstore->>favstore: the heart changes at once, calls go one after another
+    favstore->>app: POST or DELETE /api/account/favorites/id, same origin only
+    app-->>favstore: the saved list, or an error and the toggle is undone
+
+    visitor->>app: sign out, or sign out on all devices
+    app->>visitorauth: signOut with scope local or global
+    app->>visitorsession: demo: clear the cookie, global also bumps the session version
+    app-->>visitor: redirect to /, cookie dh_signed_out empties the local list
+    visitor->>app: delete the account, after typing the confirmation word
+    app->>visitorauth: service role deleteUser, refused for an admin
+    visitorauth->>pg: favorites rows go with the user, leads stay
+```
+
+| Block | Data | What it is | Code |
+| --- | --- | --- | --- |
+| `visitor` | — | A person browsing the site who may sign in with Google to keep the saved properties on every device. | `src/app/(site)/sign-in`, `src/app/(site)/account` |
+| `favstore` | seam | The browser list in localStorage: the source when signed out, a cache when signed in, synced through the account API. | `src/features/favorites/favorites-store.ts` |
+| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/features/account/actions.ts`, `src/app/auth/callback/route.ts`, `src/app/api/account/favorites/route.ts` |
+| `accountguard` | seam | The proxy on account paths: it refreshes the session, sends anonymous visitors to sign-in and keeps the signed-in hint cookie in step. | `src/proxy.ts`, `src/lib/supabase/proxy.ts` |
+| `usersession` | seam | Answers who the visitor is on this request: a Supabase Auth user or the signed demo cookie, and nobody when accounts are off. | `src/lib/auth/user-session.ts`, `NEXT_PUBLIC_ACCOUNTS` |
+| `visitorauth` | real | Supabase Auth with the Google provider: it creates the visitor on the first sign-in and keeps the PKCE session in cookies. | `src/lib/auth/drivers/supabase.ts`, `supabase/config.toml` |
+| `google` | real | Google's account picker and consent screen, where the visitor approves sharing the name and email with the site. | `docs/setup.md` |
+| `stub` | mock | A stand-in for Google on the demo driver: a page with Continue and Cancel that sends a demo code back to the callback. | `src/app/demo/google/page.tsx` |
+| `visitorsession` | mock | A signed httpOnly cookie with the demo visitor's id and name, and a session version that sign out everywhere bumps. | `src/lib/demo/visitor-session.ts`, `src/lib/auth/drivers/demo.ts`, `DEMO_SESSION_SECRET` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/user-favorites.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/user-favorites.ts`, `supabase/migrations/20261217120000_favorites.sql` |
+| `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/db/user-favorites.ts`, `src/lib/demo/visitors.ts` |

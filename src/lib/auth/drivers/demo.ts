@@ -7,6 +7,15 @@ import type { UserAuthDriver, UserSession } from "../user-auth-driver";
 /** The code the stub consent page (`/demo/google`, slice 2) sends to `/auth/callback`. Not a secret: nothing is behind it. */
 export const DEMO_GOOGLE_CODE = "demo";
 
+/**
+ * Login-CSRF guard of the stub flow: `startGoogleSignIn` sets this cookie and puts the same value in the stub URL as
+ * `state`; the callback accepts the demo code only when both match, so a forged `GET /auth/callback?code=demo` from
+ * another site (no cookie, or a different one) signs nobody in. The real driver has PKCE for this.
+ */
+const STATE_COOKIE = "demo_oauth_state";
+const STATE_PATH = "/auth";
+const STATE_MAX_AGE_S = 10 * 60;
+
 const cookieOptions = (maxAge: number) =>
   ({ httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge }) as const;
 
@@ -22,12 +31,19 @@ const getSession = async (): Promise<UserSession> => {
   return { state: "user", userId: visitor.userId, email: visitor.email, name: visitor.name };
 };
 
-const startGoogleSignIn: UserAuthDriver["startGoogleSignIn"] = async ({ next }) => ({
-  url: `/demo/google?next=${encodeURIComponent(next)}`,
-});
+const startGoogleSignIn: UserAuthDriver["startGoogleSignIn"] = async ({ next }) => {
+  const state = crypto.randomUUID();
+  (await cookies()).set(STATE_COOKIE, state, { ...cookieOptions(STATE_MAX_AGE_S), path: STATE_PATH });
+  return { url: `/demo/google?next=${encodeURIComponent(next)}&state=${state}` };
+};
 
 const completeGoogleSignIn: UserAuthDriver["completeGoogleSignIn"] = async (params) => {
+  const jar = await cookies();
+  const expected = jar.get(STATE_COOKIE)?.value;
+  jar.set(STATE_COOKIE, "", { ...cookieOptions(0), path: STATE_PATH });
   if (params.get("error")) return { ok: false, reason: "cancelled" };
+  const state = params.get("state");
+  if (!expected || state !== expected) return { ok: false, reason: "failed" };
   if (params.get("code") !== DEMO_GOOGLE_CODE) return { ok: false, reason: "failed" };
   const visitor = signInDemoVisitor();
   const token = await signVisitorSession({
@@ -36,7 +52,7 @@ const completeGoogleSignIn: UserAuthDriver["completeGoogleSignIn"] = async (para
     name: visitor.name,
     version: visitor.sessionVersion,
   });
-  (await cookies()).set(DEMO_VISITOR_COOKIE_NAME, token, cookieOptions(DEMO_VISITOR_MAX_AGE_S));
+  jar.set(DEMO_VISITOR_COOKIE_NAME, token, cookieOptions(DEMO_VISITOR_MAX_AGE_S));
   return { ok: true, user: { userId: visitor.userId, email: visitor.email, name: visitor.name } };
 };
 

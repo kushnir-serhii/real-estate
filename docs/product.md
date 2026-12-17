@@ -10,7 +10,7 @@ The website and admin for **Diplomat Hall**, a fictional real estate agency in K
 Background, costs and stages: [reference/stack.md](reference/stack.md).
 
 ## Users
-- **Visitors** — buying or renting; mostly on phones; non-technical. Want real photos, clear price, fast contact.
+- **Visitors** — buying or renting; mostly on phones; non-technical. Want real photos, clear price, fast contact. Browsing and leaving a request never need an account. Optionally they sign in with Google (spec 019) so their saved properties follow them to every device; signing in is never required.
 - **Manager / agent** — gets leads in Telegram, works them in Plektan or in the admin.
 - **Admin (Andrii or staff)** — edits SEO and static content; edits properties when the admin is the source of truth.
 
@@ -18,6 +18,7 @@ Background, costs and stages: [reference/stack.md](reference/stack.md).
 - **Properties (CRM mode):** Plektan `search` → cron sync (`after_date`) → Supabase, photos copied to R2 → site. Properties that vanish from `search` (non-actual, deferred, closed) are hidden. `is_mls` (partner) objects are skipped. No coordinates in Plektan → geocode. Prices come as text → parse.
 - **Properties (admin mode):** admin CRUD → Supabase + R2.
 - **Only one source of truth at a time** (a setting), otherwise duplicates.
+- **Visitor accounts and saved properties (spec 019):** the saved list lives in the browser (`localStorage`). A visitor who signs in with Google (Supabase Auth; on the demo driver a stub consent page) gets an account: the browser list is merged into it silently, then hearts and `/favorites` read and write the account list (`favorites` table, row-level security, at most 100). Name and email come from the Google identity; there is no password, no profile table and no mail service. Sign-out empties the browser list (the account keeps it); «Видалити акаунт» removes the user and their list, leads stay. Accounts are switchable (`NEXT_PUBLIC_ACCOUNTS`); with them off everything stays local.
 - **Leads:** form / AI assistant → Supabase **first** → Plektan `addAdvert` → Telegram to the manager. External failures are recorded and retried.
 - Owner listings that Plektan scrapes from portals are leads for agents and are **never** shown on the site.
 
@@ -38,7 +39,9 @@ Background, costs and stages: [reference/stack.md](reference/stack.md).
 | Home — search entry, featured properties, about, CTA | `/` | [004](specs/004-site-shell.md) |
 | Catalog — filters in the URL, list/grid, pagination | `/catalog` (exact URLs per SEO in 005) | [005](specs/005-catalog.md) |
 | Property page — gallery, facts, description, location, agent, request form | `/catalog/[slug]` | [005](specs/005-catalog.md) |
-| Favorites — saved on the device (localStorage) | `/favorites` | [005](specs/005-catalog.md) |
+| Favorites — saved on the device (localStorage), or on the account when signed in | `/favorites` | [005](specs/005-catalog.md), [019](specs/019-user-accounts.md) |
+| Sign in with Google (one button; a notice in in-app browsers) | `/sign-in` | [019](specs/019-user-accounts.md) |
+| Account — name, email, saved count, sign out, sign out everywhere, delete account | `/account` | [019](specs/019-user-accounts.md) |
 | About, Contacts, 404 | `/about`, `/contacts` | [004](specs/004-site-shell.md) |
 | Admin: sign in, leads | `/admin`, `/admin/leads` | [007](specs/007-admin-leads.md) |
 | Admin: properties, photos | `/admin/properties` | [008](specs/008-admin-properties.md) |
@@ -49,7 +52,7 @@ Background, costs and stages: [reference/stack.md](reference/stack.md).
 
 The Plektan partner button ("Ми працюємо з Plektan") is in the footer of every page **only when the Plektan integration is on** (`PLEKTAN_API_KEY` set); the demo doesn't show it.
 
-Build order and status: [roadmap.md](roadmap.md). Later options (client login via Telegram/Google, saved searches with Telegram alerts, price-drop alerts, XML feed to LUN, simple lead pipeline) are in [reference/stack.md](reference/stack.md) → «Можливий функціонал»; not planned yet.
+Build order and status: [roadmap.md](roadmap.md). Later options (login via Telegram, email + password accounts [020](specs/020-email-accounts.md), saved searches with Telegram alerts, price-drop alerts, XML feed to LUN, simple lead pipeline) are in [reference/stack.md](reference/stack.md) → «Можливий функціонал»; not planned yet.
 
 ## Design principles
 **Template, mock data:** the site is a template for the real project. All agency data (name, contacts, messengers, texts, coordinates) is mock and lives only as consts in `src/constants/` and the typed seed in `src/lib/demo/seed/`, so the real agency's data replaces it in one place. Components never hardcode agency data. `supabase/seed.sql` is generated from that seed (`pnpm seed:sql`).
@@ -66,7 +69,7 @@ Build order and status: [roadmap.md](roadmap.md). Later options (client login vi
 ## Technical frame
 - Next.js (App Router, TypeScript) at the repo root, deployed to Cloudflare Workers via OpenNext. SSR/ISR for SEO.
 - **Demo mode:** `DATA_DRIVER=demo` (the default without Supabase env) swaps the data store, admin auth and photo storage for in-memory equivalents behind the same interfaces (`src/lib/db/`, `src/lib/demo/`); nothing is loaded from third parties (fonts, maps and badge are local). `pnpm install && pnpm dev` needs no Docker, keys or network. `DATA_DRIVER=supabase` is the real stack below.
-- Supabase Postgres (Pro) with RLS; Supabase Auth for the admin.
+- Supabase Postgres (Pro) with RLS; Supabase Auth for the admin (email + password) and for visitors (Google only).
 - Cloudflare R2 for photos (WebP, 2–3 sizes), Turnstile against spam.
 - Plektan CRM API (sync + `addAdvert`), Telegram Bot API (manager notifications), an LLM API for the assistant.
 - UI language: Ukrainian.

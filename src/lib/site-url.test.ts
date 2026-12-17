@@ -14,6 +14,12 @@ describe("getSiteUrl", () => {
     expect(getSiteUrl({ NODE_ENV: "production" })).toBe("http://localhost:3000");
   });
 
+  it("demo driver on Vercel: the project's own domain, unless the variable is set", () => {
+    const vercel = { NODE_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "demo.vercel.app" };
+    expect(getSiteUrl(vercel)).toBe("https://demo.vercel.app");
+    expect(getSiteUrl({ ...vercel, NEXT_PUBLIC_SITE_URL: "https://diplomathall.example" })).toBe("https://diplomathall.example");
+  });
+
   it("demo driver: a production build without the variable falls back to localhost", () => {
     expect(getSiteUrl({ NODE_ENV: "production", NEXT_PHASE: "phase-production-build" })).toBe("http://localhost:3000");
     expect(getSiteUrl({ NODE_ENV: "production", NEXT_PHASE: "phase-production-build", DATA_DRIVER: "demo" })).toBe(

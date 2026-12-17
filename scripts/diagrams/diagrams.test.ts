@@ -19,7 +19,7 @@ describe("docs/diagrams.html", () => {
 
   it("parses: every diagram has block rows", () => {
     const diagrams = parseDiagramsDoc(read("docs/diagrams.md")).sections.filter((section) => section.diagram);
-    expect(diagrams).toHaveLength(12);
+    expect(diagrams).toHaveLength(13);
     for (const section of diagrams) expect(section.diagram?.blocks.length).toBeGreaterThan(0);
   });
 });

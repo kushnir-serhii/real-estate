@@ -30,6 +30,7 @@ describe("assertBuildEnv", () => {
     expect(demoBuildWarnings({})).toHaveLength(1);
     expect(demoBuildWarnings({ NEXT_PUBLIC_SITE_URL: "nope" })).toHaveLength(1);
     expect(demoBuildWarnings({ NEXT_PUBLIC_SITE_URL: "https://diplomathall.example" })).toEqual([]);
+    expect(demoBuildWarnings({ VERCEL_PROJECT_PRODUCTION_URL: "demo.vercel.app" })).toEqual([]);
     expect(demoBuildWarnings({ SEO_ALLOW_LOCALHOST: "1" })).toEqual([]);
   });
 });

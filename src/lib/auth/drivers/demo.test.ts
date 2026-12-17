@@ -20,7 +20,12 @@ vi.mock("next/headers", () => ({
 
 const { DEMO_GOOGLE_CODE, demoUserAuthDriver: driver } = await import("./demo");
 
-const signIn = async () => driver.completeGoogleSignIn(new URLSearchParams({ code: DEMO_GOOGLE_CODE }));
+/** The whole stub round-trip: start (sets the state cookie), then the stub page's link back to the callback. */
+const signIn = async () => {
+  const { url } = await driver.startGoogleSignIn({ origin: "http://localhost:3000", next: "/" });
+  const state = new URL(url, "http://localhost").searchParams.get("state") ?? "";
+  return driver.completeGoogleSignIn(new URLSearchParams({ code: DEMO_GOOGLE_CODE, state }));
+};
 
 describe("demo user auth driver", () => {
   beforeEach(() => {
@@ -41,14 +46,30 @@ describe("demo user auth driver", () => {
   });
 
   it("start points at the stub consent page with the target path", async () => {
-    expect(await driver.startGoogleSignIn({ origin: "http://localhost:3000", next: "/favorites?x=1" })).toEqual({
-      url: "/demo/google?next=%2Ffavorites%3Fx%3D1",
-    });
+    const { url } = await driver.startGoogleSignIn({ origin: "http://localhost:3000", next: "/favorites?x=1" });
+    expect(url).toMatch(/^\/demo\/google\?next=%2Ffavorites%3Fx%3D1&state=[0-9a-f-]{36}$/);
+  });
+
+  it("a forged callback is refused: no state cookie, a wrong state, or a state used twice", async () => {
+    const forged = () => driver.completeGoogleSignIn(new URLSearchParams({ code: DEMO_GOOGLE_CODE, state: "x" }));
+    expect(await forged()).toEqual({ ok: false, reason: "failed" });
+    expect(await driver.completeGoogleSignIn(new URLSearchParams({ code: DEMO_GOOGLE_CODE }))).toEqual({ ok: false, reason: "failed" });
+
+    const { url } = await driver.startGoogleSignIn({ origin: "http://localhost:3000", next: "/" });
+    const state = new URL(url, "http://localhost").searchParams.get("state") ?? "";
+    expect(await forged()).toEqual({ ok: false, reason: "failed" });
+    // The failed attempt consumed the state: the right one no longer works either.
+    expect(await driver.completeGoogleSignIn(new URLSearchParams({ code: DEMO_GOOGLE_CODE, state }))).toEqual({ ok: false, reason: "failed" });
+    expect(await driver.getSession()).toEqual({ state: "anonymous" });
+
+    await signIn();
+    const again = new URLSearchParams({ code: DEMO_GOOGLE_CODE, state });
+    expect(await driver.completeGoogleSignIn(again)).toEqual({ ok: false, reason: "failed" });
   });
 
   it("a cancelled or broken callback signs nobody in", async () => {
     expect(await driver.completeGoogleSignIn(new URLSearchParams({ error: "access_denied" }))).toEqual({ ok: false, reason: "cancelled" });
-    expect(await driver.completeGoogleSignIn(new URLSearchParams({ code: "forged" }))).toEqual({ ok: false, reason: "failed" });
+    expect(await driver.completeGoogleSignIn(new URLSearchParams({ code: "forged", state: "x" }))).toEqual({ ok: false, reason: "failed" });
     expect(await driver.completeGoogleSignIn(new URLSearchParams())).toEqual({ ok: false, reason: "failed" });
     expect(await driver.getSession()).toEqual({ state: "anonymous" });
   });

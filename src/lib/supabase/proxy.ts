@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { ACCOUNT_HINT_CLEAR_OPTIONS, ACCOUNT_HINT_COOKIE, ACCOUNT_HINT_SET_OPTIONS, ACCOUNT_HINT_VALUE } from "@/lib/auth/account-hint";
+import { ACCOUNT_HINT_CLEAR_OPTIONS, ACCOUNT_HINT_COOKIE, ACCOUNT_HINT_SET_OPTIONS, ACCOUNT_HINT_VALUE, isAccountHint } from "@/lib/auth/account-hint";
 import { isAccountsEnabled } from "@/lib/auth/accounts";
+import { safeNextPath } from "@/lib/auth/safe-next";
 import { isDemoMode } from "@/lib/data-driver";
 import { DEMO_COOKIE_NAME, verifyDemoSession } from "@/lib/demo/session";
 import { DEMO_VISITOR_COOKIE_NAME, verifyVisitorSession } from "@/lib/demo/visitor-session";
@@ -41,7 +42,12 @@ const redirectFor = (pathname: string, search: string, signedIn: boolean): Redir
   if (isUnder(pathname, VISITOR_HOME_PATH) && !signedIn) {
     return { pathname: VISITOR_SIGN_IN_PATH, search: `?next=${encodeURIComponent(pathname + search)}` };
   }
-  if (pathname === VISITOR_SIGN_IN_PATH && signedIn) return { pathname: VISITOR_HOME_PATH, search: "" };
+  if (pathname === VISITOR_SIGN_IN_PATH && signedIn) {
+    // Already signed in: go where the visitor was headed (a valid same-origin `next`), else to the account.
+    const target = safeNextPath(new URLSearchParams(search).get("next"), VISITOR_HOME_PATH);
+    const [targetPath, ...query] = target.split("?");
+    return { pathname: targetPath.split("#")[0], search: query.length > 0 ? `?${query.join("?").split("#")[0]}` : "" };
+  }
   return null;
 };
 
@@ -60,7 +66,7 @@ export const updateSession = async (request: NextRequest) => {
   const finish = (response: NextResponse, signedIn: boolean) => {
     if (admin || account) response.headers.set("X-Robots-Tag", ROBOTS_HEADER);
     if (account && syncsHint(pathname)) {
-      const hinted = request.cookies.get(ACCOUNT_HINT_COOKIE)?.value === ACCOUNT_HINT_VALUE;
+      const hinted = isAccountHint(request.cookies.get(ACCOUNT_HINT_COOKIE)?.value);
       if (signedIn && !hinted) response.cookies.set(ACCOUNT_HINT_COOKIE, ACCOUNT_HINT_VALUE, ACCOUNT_HINT_SET_OPTIONS);
       if (!signedIn && request.cookies.has(ACCOUNT_HINT_COOKIE)) response.cookies.set(ACCOUNT_HINT_COOKIE, "", ACCOUNT_HINT_CLEAR_OPTIONS);
     }
