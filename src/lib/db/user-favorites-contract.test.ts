@@ -258,7 +258,7 @@ const supabaseHarness = async (): Promise<Harness> => {
     newVisitor: async () => {
       if (visitor === null) {
         const email = `favorites-${crypto.randomUUID()}@example.com`;
-        const password = `pw-${crypto.randomUUID()}`;
+        const password = crypto.randomUUID();
         const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
         if (created.error || !created.data.user) throw new Error(`createUser failed: ${created.error?.message}`);
         userId = created.data.user.id;

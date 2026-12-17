@@ -51,7 +51,7 @@ describe.skipIf(!reachable)("accounts: RLS for a signed-in non-admin", () => {
   const newSignedInUser = async (): Promise<{ client: Client; id: string }> => {
     const { createClient } = await import("@supabase/supabase-js");
     const email = `rls-${crypto.randomUUID()}@example.com`;
-    const password = `pw-${crypto.randomUUID()}`;
+    const password = crypto.randomUUID();
     const created = await service.auth.admin.createUser({ email, password, email_confirm: true });
     if (created.error || !created.data.user) throw new Error(`createUser failed: ${created.error?.message}`);
     throwawayUsers.push(created.data.user.id);
@@ -216,7 +216,7 @@ describe.skipIf(!reachable)("accounts: RLS for a signed-in non-admin", () => {
       const { createClient } = await import("@supabase/supabase-js");
       const client = createClient<Database>(url ?? "", anonKey ?? "", options);
       const email = `signup-${crypto.randomUUID()}@example.com`;
-      const password = `pw-${crypto.randomUUID()}`;
+      const password = crypto.randomUUID();
       const signUp = await client.auth.signUp({ email, password });
       if (signUp.data.user) throwawayUsers.push(signUp.data.user.id);
       // Either refused outright (no mail service to send the confirmation) or created unconfirmed: never a session.
