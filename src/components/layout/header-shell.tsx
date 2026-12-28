@@ -32,11 +32,10 @@ export const HeaderShell = ({ children }: { children: React.ReactNode }) => {
     >
       <div
         className={cn(
-          "pointer-events-auto h-20 border-b text-foreground transition-[height,background-color,border-color,box-shadow,color] duration-(--duration-base) ease-out-soft motion-reduce:transition-none",
+          "pointer-events-auto h-20 border-b text-foreground transition-[height,background-color,border-color,color] duration-(--duration-base) ease-out-soft motion-reduce:transition-none",
           "group-data-[scrolled=true]/header:h-16",
           "border-border bg-background/90 backdrop-blur-md",
           "on-hero:border-transparent on-hero:bg-transparent on-hero:text-on-scrim on-hero:backdrop-blur-none",
-          scrolled && "shadow-sm shadow-foreground/5",
         )}
       >
         {children}

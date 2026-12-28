@@ -16,7 +16,7 @@ export const AdminAuthCard = ({ title, description, footnote, className, childre
     <div className={cn("flex w-full max-w-sm flex-col gap-4", className)}>
       <section
         aria-labelledby="admin-auth-title"
-        className="flex flex-col gap-6 rounded-xl bg-card p-6 text-card-foreground shadow-sm ring-1 ring-foreground/10"
+        className="flex flex-col gap-6 rounded-xl bg-card p-6 text-card-foreground ring-1 ring-foreground/10"
       >
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">

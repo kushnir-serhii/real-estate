@@ -58,9 +58,6 @@
   /* one shared easing for all motion; durations are --duration-fast / base / slow in :root */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* floating panels (home quick search): soft, large, midnight-tinted */
-  --shadow-float: 0 1.75rem 3.5rem -1.25rem oklch(0.17 0.04 258 / 35%), 0 0.25rem 1rem oklch(0.17 0.04 258 / 8%);
-
   /* Media and surfaces (cards, tiles, photos, panels, dialogs) are one 12px: lg and every step above it collapse to --radius,
      so rounded-xl / 2xl / 3xl never grow into big blobs. sm = control (4px); md (8px) is only for small admin details, never on the public site. */
   --radius-sm: var(--radius-control);
@@ -72,7 +69,9 @@
   --radius-4xl: var(--radius);
   /* Controls (buttons, inputs, selects, chips, badges, tabs, pagination, icon buttons, counters, the chat launcher):
      a firm 4px. One switch for the whole site: 9999px gives pills → rounded-control */
-  --radius-control: 4px;
+  --radius-control: 6px;
+  /* A panel with a button inset by 10px (home quick search): button radius + inset, so the corners stay parallel → rounded-float */
+  --radius-float: calc(var(--radius-control) + 0.625rem);
   /* Multi-line fields (textarea, chat input): follow the control shape → rounded-control-multiline */
   --radius-control-multiline: var(--radius-control);
 
@@ -334,6 +333,28 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+/* `<details>` that opens and closes smoothly, no JS: the content row grows 0fr -> 1fr and fades. The content must be one
+   element with `min-h-0 overflow-hidden` (paddings go inside it). Browsers without ::details-content just toggle. */
+@utility details-smooth {
+  &::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows var(--duration-slow) var(--ease-out-soft),
+      opacity var(--duration-slow) var(--ease-out-soft),
+      content-visibility var(--duration-slow) allow-discrete;
+    /* the global reduced-motion rule (`*`) does not reach this pseudo-element */
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  &[open]::details-content {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
 }
 
 /* Reveal on scroll: fade + 16px rise as the block enters the viewport. Pure CSS (scroll-driven).
