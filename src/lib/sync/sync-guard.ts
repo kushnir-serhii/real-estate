@@ -18,7 +18,7 @@ export const decideSync = ({ demo, apiKey, fixtures }: SyncGuardInput): SyncGuar
       action: "stop",
       code: 2,
       message:
-        "--fixtures is not allowed when PLEKTAN_API_KEY is set: the sync would be real. Remove the flag, or empty the key to sync fixtures into a local Supabase.",
+        "--fixtures is not allowed when PLEKTAN_API_KEY is set: the sync would be real. Remove the flag, or empty the key to sync fixtures into a development database.",
     };
   }
   if (!hasKey && !fixtures) {
@@ -26,7 +26,7 @@ export const decideSync = ({ demo, apiKey, fixtures }: SyncGuardInput): SyncGuar
       action: "stop",
       code: 1,
       message:
-        "PLEKTAN_API_KEY is empty, so the sync would write fixture listings into the database. Nothing was written. Set the key, or pass --fixtures on purpose (pnpm sync --fixtures) when the database is a local Supabase.",
+        "PLEKTAN_API_KEY is empty, so the sync would write fixture listings into the database. Nothing was written. Set the key, or pass --fixtures on purpose (pnpm sync --fixtures) when the database is a development one.",
     };
   }
   return { action: "run" };

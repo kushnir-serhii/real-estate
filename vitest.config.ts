@@ -20,5 +20,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     environment: "node",
+    // The payload suites share one Postgres database, and the sync suite writes properties into it.
+    fileParallelism: process.env.PAYLOAD_CONTRACT_DB !== "postgres",
   },
 });

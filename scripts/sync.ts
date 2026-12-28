@@ -1,9 +1,9 @@
-import { isDemoMode } from "@/lib/data-driver";
+import { getDataDriver } from "@/lib/data-driver";
 import { runSync } from "@/lib/sync/run-sync";
 import { decideSync } from "@/lib/sync/sync-guard";
 
 const DEMO_NOTICE =
-  "demo mode (DATA_DRIVER=demo): nothing to sync. The demo already contains its listings in memory; set DATA_DRIVER=supabase and the Supabase keys (docs/setup.md) to sync from Plektan.";
+  "demo mode (DATA_DRIVER=demo): nothing to sync. The demo already contains its listings in memory; set DATA_DRIVER=payload or supabase (docs/setup.md) to sync from Plektan.";
 
 const args = new Set(process.argv.slice(2));
 const known = new Set(["--full", "--no-revalidate", "--force-hide", "--fixtures"]);
@@ -40,7 +40,7 @@ const revalidate = async (tags: string[]): Promise<boolean> => {
 };
 
 const main = async (): Promise<number> => {
-  const decision = decideSync({ demo: isDemoMode(), apiKey: process.env.PLEKTAN_API_KEY, fixtures: args.has("--fixtures") });
+  const decision = decideSync({ demo: getDataDriver() === "demo", apiKey: process.env.PLEKTAN_API_KEY, fixtures: args.has("--fixtures") });
   if (decision.action === "demo") {
     console.log(DEMO_NOTICE);
     return 0;

@@ -11,8 +11,7 @@ import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 /**
  * Contract tests for the write side (leads, delivery retry, assistant storage): the same cases run against the
  * demo driver (always) and the Supabase driver (only when a local database with the service role key is
- * reachable; skipped otherwise). The `payload` driver runs the assistant storage cases; its leads come with spec 022
- * slice 4. Cases assert on the rows they create, never on the whole table.
+ * reachable; skipped otherwise) and the `payload` driver (always). Cases assert on the rows they create, never on the whole table.
  */
 
 type Drivers = { leads: LeadsDriver; assistant: AssistantDriver };
@@ -52,7 +51,7 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
     let d: Drivers;
     beforeAll(async () => {
       d = await getDrivers();
-    });
+    }, 180_000);
 
     describe("leads", () => {
       it("saves a lead with the column defaults", async () => {
@@ -327,46 +326,36 @@ const demoDrivers = (): Drivers => {
 runWriteContract("demo", demoDrivers, false);
 runAssistantContract("demo", () => assistantHarness(demoDrivers()), false);
 
-let closePayload: (() => Promise<void>) | undefined;
-afterAll(async () => {
-  await closePayload?.();
-}, 30_000);
-
-runAssistantContract(
-  PAYLOAD_SUITE,
-  async () => {
+// One CMS for both payload suites. Its leads are deleted at the end (Postgres keeps rows between runs).
+let opened: Promise<{ drivers: Drivers; close: () => Promise<void> }> | undefined;
+const openPayload = () =>
+  (opened ??= (async () => {
     const { payload, close } = await openContractDatabase();
+    const { payloadLeadsDriver } = await import("./payload/leads");
     const { payloadAssistantDriver } = await import("./payload/assistant");
-    const leads: string[] = [];
-    closePayload = async () => {
-      if (leads.length > 0) await payload.delete({ collection: "leads", where: { id: { in: leads } } });
-      await close();
-    };
-    return {
-      assistant: payloadAssistantDriver,
-      newLeadId: async () => {
-        const doc = await payload.create({
-          collection: "leads",
-          data: {
-            kind: "ai",
-            name: "Тест Тестович",
-            phone: "+380 00 000 00 09",
-            consent_at: new Date().toISOString(),
-            client_request_id: crypto.randomUUID(),
-            plektan_status: "pending",
-            plektan_attempts: 0,
-            telegram_status: "pending",
-            telegram_attempts: 0,
-          },
-          depth: 0,
-        });
-        leads.push(doc.id);
-        return doc.id;
+    const created: string[] = [];
+    const leads: LeadsDriver = {
+      ...payloadLeadsDriver,
+      insertLead: async (lead) => {
+        const result = await payloadLeadsDriver.insertLead(lead);
+        created.push(result.id);
+        return result;
       },
     };
-  },
-  false,
-);
+    return {
+      drivers: { leads, assistant: payloadAssistantDriver },
+      close: async () => {
+        if (created.length > 0) await payload.delete({ collection: "leads", where: { id: { in: created } } });
+        await close();
+      },
+    };
+  })());
+afterAll(async () => {
+  await (await opened)?.close();
+}, 30_000);
+
+runWriteContract(PAYLOAD_SUITE, async () => (await openPayload()).drivers, false);
+runAssistantContract(PAYLOAD_SUITE, async () => assistantHarness((await openPayload()).drivers), false);
 
 describe("demo store: writes", () => {
   beforeAll(() => {

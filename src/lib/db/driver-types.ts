@@ -54,6 +54,15 @@ import type {
   SitemapProperty,
 } from "./property-query";
 import type { ExchangeRates, Settings } from "./settings";
+import type {
+  ExistingSyncAgent,
+  ExistingSyncProperty,
+  PropertyPhotosResult,
+  SyncAgentWrite,
+  SyncPhotoRequest,
+  SyncPropertyInsert,
+  SyncPropertyPatch,
+} from "./sync";
 
 /**
  * The public reads every data driver implements (spec 011). Callers never see this: they import the facades
@@ -106,6 +115,30 @@ export type LeadsDriver = {
   isPropertyPublished: (id: string) => Promise<boolean>;
   /** Any property by id (published or not), for the «similar to» wish. */
   fetchPropertyBrief: (id: string) => Promise<PropertyBrief | null>;
+};
+
+/** What the Plektan sync reads and writes (spec 003). Server code only; every method touches `source = plektan` rows. */
+export type SyncDriver = {
+  fetchProperties: () => Promise<ExistingSyncProperty[]>;
+  insertProperty: (
+    row: SyncPropertyInsert,
+    slug: string,
+  ) => Promise<{ ok: true; id: string; slug: string } | { ok: false; reason: "slug_taken" }>;
+  updateProperty: (id: string, patch: SyncPropertyPatch) => Promise<void>;
+  /** `published` -> `hidden`; the «sold» window starts now. */
+  hideProperties: (ids: readonly string[]) => Promise<void>;
+  /**
+   * Makes the property's photos match `sources`: a stored `source_url` is kept untouched, new ones are converted and
+   * stored, missing ones deleted. A photo that fails is left out and counted, never thrown.
+   */
+  syncPropertyPhotos: (request: SyncPhotoRequest) => Promise<PropertyPhotosResult>;
+  fetchAgents: () => Promise<ExistingSyncAgent[]>;
+  insertAgent: (externalId: string, agent: SyncAgentWrite) => Promise<string>;
+  updateAgent: (id: string, agent: SyncAgentWrite) => Promise<void>;
+  deactivateAgents: (ids: readonly string[]) => Promise<void>;
+  fetchAgentPhotos: (ids: readonly string[]) => Promise<Map<string, string | null>>;
+  setAgentPhoto: (id: string, key: string) => Promise<void>;
+  saveSyncState: (state: { last_sync_at: string; sync_cursor: string }) => Promise<void>;
 };
 
 /** AI assistant storage: conversations, messages, usage counter. Service-role access only. */

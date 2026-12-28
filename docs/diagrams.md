@@ -150,7 +150,7 @@ flowchart LR
 | `turnstilefx` | mock | With an empty secret every token passes, so forms work locally without the widget keys. | `src/lib/turnstile/verify.ts` |
 | `geocoder` | real | The Nominatim geocoder that finds coordinates for synced properties that arrive without them. | `src/lib/geocode/client.ts`, `GEOCODER_CONTACT_EMAIL` |
 | `geocoderfx` | mock | A fixture that returns fixed coordinates for known addresses and never touches the network. | `src/lib/geocode/fixture.ts` |
-| `cron` | real | A scheduled GitHub Actions workflow that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
+| `cron` | real | The scheduler (GitHub Actions, or host cron in production) that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
 | `cronnoop` | mock | In demo mode the sync script prints a notice and exits, because the store already holds the seed listings. | `scripts/sync.ts`, `DATA_DRIVER=demo` |
 
 ## 2. Mock-data map
@@ -234,7 +234,7 @@ flowchart LR
 | `adminsession` | seam | Answers who is calling the admin: a Supabase Auth user checked against admins, or the signed demo cookie. | `src/lib/auth/admin-session.ts` |
 | `photourl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
 | `clients` | seam | One small client per external service; each picks the live API or its fixture from env on every call. | `src/lib/{plektan,telegram,llm,turnstile,geocode}/` |
-| `sync` | seam | The Plektan import: reads listings through the Plektan client, writes properties and photos, and stops at once in demo mode. | `src/lib/sync/run-sync.ts`, `scripts/sync.ts` |
+| `sync` | seam | The Plektan import: reads listings through the Plektan client and writes properties and photos through the data driver. | `src/lib/sync/run-sync.ts`, `scripts/sync.ts` |
 | `consts` | mock | The demo agency's name, contacts, texts and navigation, kept as constants until a real agency's data replaces them. | `src/constants/*` |
 | `seed` | mock | Builds the typed demo rows (listings, agents, pages, posts and leads) that match the database types; also rendered to supabase seed.sql. | `src/lib/demo/seed/*` |
 | `seedsql` | mock | The SQL file generated from the demo seed so a local Supabase can start with the same listings. | `supabase/seed.sql`, `pnpm seed:sql` |
@@ -370,7 +370,7 @@ classDiagram
 | `Contract` | seam | The TypeScript interfaces that both drivers implement, so the two worlds return the same shapes. | `src/lib/db/driver-types.ts`, `src/lib/db/driver-contract.test.ts` |
 | `SupabaseDriver` | real | The driver that runs the queries on Supabase Postgres; row-level security decides what each caller sees. | `src/lib/db/supabase/*`, `DATA_DRIVER=supabase` |
 | `DemoDriver` | mock | One demo driver per data domain: it reads and writes the in-memory store and applies the RLS rules in code. | `src/lib/demo/db/*`, `DATA_DRIVER=demo` |
-| `PayloadDriver` | real | Reads through the Payload Local API: public rows under the collection access rules; lead writes are not on it yet. | `src/lib/db/payload/*`, `DATA_DRIVER=payload` |
+| `PayloadDriver` | real | The Payload Local API: public reads under the collection access rules; leads and the sync write in server code. | `src/lib/db/payload/*`, `DATA_DRIVER=payload` |
 | `PayloadDb` | real | The CMS database: Postgres when DATABASE_URL is set, else a local SQLite file seeded with the demo data. | `src/payload.config.ts`, `src/payload/`, `DATABASE_URL` |
 | `DemoStore` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/store.ts`, `src/lib/demo/seed/*`, `src/lib/demo/db/*` |
 | `DemoSeed` | mock | Builds the typed demo rows (listings, agents, pages, posts and leads) that match the database types; also rendered to supabase seed.sql. | `src/lib/demo/seed/index.ts`, `pnpm seed:sql` |
@@ -736,7 +736,7 @@ classDiagram
 
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
-| `Sync` | seam | The Plektan import: reads listings through the Plektan client, writes properties and photos, and stops at once in demo mode. | `src/lib/sync/run-sync.ts`, `scripts/sync.ts` |
+| `Sync` | seam | The Plektan import: reads listings through the Plektan client and writes properties and photos through the data driver. | `src/lib/sync/run-sync.ts`, `scripts/sync.ts` |
 | `DeliverLead` | seam | Sends a saved lead to Plektan and Telegram, each channel on its own, and writes the result back on the lead. | `src/features/leads/deliver-lead.ts` |
 | `Client` | seam | The Plektan client: six methods that call the live API with a key and the fixtures without one, deciding from env on every call. | `src/lib/plektan/index.ts`, `src/lib/plektan/client.ts`, `PLEKTAN_API_KEY`, `PLEKTAN_LANG` |
 | `LeadsMode` | seam | How lead delivery to Plektan runs now: a fixture flag wins, then a key means live, and with neither the channel is skipped. | `src/lib/plektan/client.ts`, `PLEKTAN_LEADS_FIXTURE`, `PLEKTAN_API_KEY` |
@@ -751,14 +751,14 @@ classDiagram
 
 ## 7. Plektan sync
 
-One run of `runSync` (`src/lib/sync/run-sync.ts`), started by the scheduled workflow: an incremental run every 30 minutes by day and a full one at night. It runs only on the Supabase driver: it writes with the service-role client, not through the facades. In demo mode `pnpm sync` prints a notice and exits, because the store already holds the seed's `plektan`-sourced listings. Everything is read from Plektan before the first property is written, so a failing search leaves the data untouched. With an empty `PLEKTAN_API_KEY` the same code would run on the fixtures, but the workflow skips the job without the key, so fixtures are never synced into production.
+One run of `runSync` (`src/lib/sync/run-sync.ts`), started by the scheduled workflow: an incremental run every 30 minutes by day and a full one at night. It runs on the Supabase and Payload drivers and writes through the sync driver (`src/lib/db/sync.ts`); on Payload these are Local API writes. A production server starts it from the host cron through `POST /api/cron/sync` instead of the script. In demo mode `pnpm sync` prints a notice and exits, because the store already holds the seed's `plektan`-sourced listings. Everything is read from Plektan before the first property is written, so a failing search leaves the data untouched. With an empty `PLEKTAN_API_KEY` the same code would run on the fixtures, but the workflow skips the job without the key, so fixtures are never synced into production.
 
 ```mermaid
 sequenceDiagram
     participant cron as Scheduled workflow [real]
     participant script as Sync script [seam]
     participant runsync as Plektan sync [seam]
-    participant pg as Postgres with RLS [real]
+    participant syncdb as Sync driver [seam]
     participant client as Plektan client [seam]
     participant plektan as Plektan CRM API [real]
     participant plektanfx as Plektan fixtures [mock]
@@ -773,9 +773,9 @@ sequenceDiagram
     alt DATA_DRIVER=demo
         script-->>cron: notice, exit 0
         Note over script,runsync: Nothing to sync, the store already holds the seed listings
-    else DATA_DRIVER=supabase
+    else DATA_DRIVER=supabase or payload
         script->>runsync: runSync(mode, forceHide)
-        runsync->>pg: getSettings()
+        runsync->>syncdb: getSettings()
         alt properties_source is admin
             runsync-->>script: skipped, nothing is read or written
         else properties_source is plektan
@@ -789,12 +789,12 @@ sequenceDiagram
                 plektanfx-->>client: canned agents and listings
             end
             client-->>runsync: persons and items, deduplicated by adid
-            runsync->>pg: save agents, deactivate those that are gone
+            runsync->>syncdb: save agents, deactivate those that are gone
             runsync->>photos: syncAgentPhotos
-            runsync->>pg: load the existing plektan properties
+            runsync->>syncdb: load the existing plektan properties
             loop each item
                 alt is_mls or state is not actual
-                    runsync->>pg: skip, hide it if it was published
+                    runsync->>syncdb: skip, hide it if it was published
                 else date_mod equals source_updated_at and published
                     Note over runsync: Unchanged, nothing is fetched or written
                 else new or modified
@@ -804,25 +804,25 @@ sequenceDiagram
                     mapper-->>runsync: row with parsed price, or skip
                     runsync->>geo: geocode(address) if it changed or lat is empty
                     geo-->>runsync: lat and lng, or none
-                    runsync->>pg: insert as published with a new slug, or update keeping slug and SEO
+                    runsync->>syncdb: insert as published with a new slug, or update keeping slug and SEO
                     runsync->>photos: syncPropertyPhotos(photo urls)
                     photos->>r2: WebP at 480, 960 and 1600 px, delete the removed ones
-                    Note over photos,r2: Without R2 keys the files go to public/r2-local
+                    Note over photos,r2: Without R2 keys the files stay on the local disk
                     opt a photo failed, or geocoding failed for a passing reason
-                        runsync->>pg: source_updated_at null, revisited next run
+                        runsync->>syncdb: source_updated_at null, revisited next run
                     end
                 end
             end
             Note over runsync: One failing item is logged and counted, the run goes on
             opt full mode
-                runsync->>pg: hide published properties that vanished from Plektan
-                Note over runsync,pg: Refused when over half would vanish or Plektan sent nothing, unless --force-hide
+                runsync->>syncdb: hide published properties that vanished from Plektan
+                Note over runsync,syncdb: Refused when over half would vanish or Plektan sent nothing, unless --force-hide
             end
             runsync->>client: view(adid) again for rows with incomplete photos
             alt no item failed
-                runsync->>pg: sync_cursor is run start minus 10 min, last_sync_at is set
+                runsync->>syncdb: sync_cursor is run start minus 10 min, last_sync_at is set
             else some item failed
-                Note over runsync,pg: The cursor does not advance, the next run repeats
+                Note over runsync,syncdb: The cursor does not advance, the next run repeats
             end
             runsync-->>script: summary and cache tags
             script->>site: POST /api/cron/revalidate with CRON_SECRET and the tags
@@ -834,22 +834,22 @@ sequenceDiagram
 
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
-| `cron` | real | A scheduled GitHub Actions workflow that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
+| `cron` | real | The scheduler (GitHub Actions, or host cron in production) that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
 | `script` | seam | The pnpm sync command: it stops with a notice in demo mode, otherwise runs the sync and asks the site to expire the changed cache tags. | `scripts/sync.ts`, `DATA_DRIVER`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET` |
-| `runsync` | seam | The Plektan import: reads listings through the Plektan client, writes properties and photos, and stops at once in demo mode. | `src/lib/sync/run-sync.ts`, `scripts/sync.ts` |
-| `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/*`, `supabase/migrations/` |
+| `runsync` | seam | The Plektan import: reads listings through the Plektan client and writes properties and photos through the data driver. | `src/lib/sync/run-sync.ts`, `scripts/sync.ts` |
+| `syncdb` | seam | The reads and writes of the sync, implemented with Supabase queries and with the Payload Local API. | `src/lib/db/sync.ts`, `src/lib/db/supabase/sync.ts`, `src/lib/db/payload/sync.ts` |
 | `client` | seam | The Plektan client: six methods that call the live API with a key and the fixtures without one, deciding from env on every call. | `src/lib/plektan/index.ts`, `src/lib/plektan/client.ts`, `PLEKTAN_API_KEY`, `PLEKTAN_LANG` |
 | `plektan` | real | The Plektan CRM API: the source of synced properties and agents, and the target of the leads that we send back. | `src/lib/plektan/client.ts`, `PLEKTAN_API_KEY` |
 | `plektanfx` | mock | Canned Plektan answers and canned lead results, so sync and lead delivery run locally without a key. | `src/lib/plektan/fixtures/*`, `PLEKTAN_FIXTURE_SET`, `PLEKTAN_LEADS_FIXTURE` |
 | `mapper` | real | A pure function that turns a Plektan item and card into a properties row, parsing the price text and skipping partner or inactive items. | `src/lib/sync/map-property.ts`, `src/lib/sync/parse-price.ts` |
 | `geo` | seam | Finds coordinates for an address with Nominatim, or from fixed fixture answers when the contact email is empty. | `src/lib/geocode/client.ts`, `GEOCODER_CONTACT_EMAIL` |
-| `photos` | seam | The sync photo step: downloads each photo, makes WebP copies at three widths and writes them to R2 or to local files. | `src/lib/sync/sync-photos.ts`, `R2_*` |
+| `photos` | seam | The sync photo step: downloads each photo, makes WebP copies at three widths and writes them to R2 or to local files. | `src/lib/db/supabase/sync-photos.ts`, `src/lib/db/payload/sync.ts`, `R2_*` |
 | `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
 | `site` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
 
 ## 8. Lead delivery
 
-A lead from the site form or from a confirmed AI assistant card. The order is fixed: checks, then the lead is saved, then the visitor gets the answer, and only after that Plektan and Telegram are called, in the background, each channel on its own. The save goes through the facade to Postgres or to the demo store. Each channel has its own mode: Plektan is `live` with a key, a fixture with `PLEKTAN_LEADS_FIXTURE`, or `off`; Telegram is `live` with a token and a chat id, a fixture with `TELEGRAM_FIXTURE`, or `off`. An `off` channel is marked `skipped` and nothing is called, so the site and the lead work with Plektan switched off. Later, when the channel is on, the cron requeues a recent `skipped` channel ([diagram 9](#9-lead-retry-cron)), and in the admin «Надіслати» sends it once by hand, at any age. A failed call is written on the lead with a retry time and is picked up by the cron of [diagram 9](#9-lead-retry-cron).
+A lead from the site form or from a confirmed AI assistant card. The order is fixed: checks, then the lead is saved, then the visitor gets the answer, and only after that Plektan and Telegram are called, in the background, each channel on its own. The save goes through the facade to Supabase, to the Payload database or to the demo store. Each channel has its own mode: Plektan is `live` with a key, a fixture with `PLEKTAN_LEADS_FIXTURE`, or `off`; Telegram is `live` with a token and a chat id, a fixture with `TELEGRAM_FIXTURE`, or `off`. An `off` channel is marked `skipped` and nothing is called, so the site and the lead work with Plektan switched off. Later, when the channel is on, the cron requeues a recent `skipped` channel ([diagram 9](#9-lead-retry-cron)), and in the admin «Надіслати» sends it once by hand, at any age. A failed call is written on the lead with a retry time and is picked up by the cron of [diagram 9](#9-lead-retry-cron).
 
 ```mermaid
 sequenceDiagram
@@ -859,6 +859,7 @@ sequenceDiagram
     participant facade as Data facades [seam]
     participant pg as Postgres with RLS [real]
     participant store as Demo store and seed [mock]
+    participant cms as Payload database [real]
     participant deliver as Lead delivery [seam]
     participant plektan as Plektan CRM API [real]
     participant plektanfx as Plektan fixtures [mock]
@@ -886,6 +887,9 @@ sequenceDiagram
     alt DATA_DRIVER=supabase
         facade->>pg: insert lead, plektan and telegram status pending
         pg-->>facade: id
+    else DATA_DRIVER=payload
+        facade->>cms: create lead, plektan and telegram status pending
+        cms-->>facade: id
     else DATA_DRIVER=demo
         facade->>store: push lead row, both statuses pending
         store-->>facade: id
@@ -932,6 +936,7 @@ sequenceDiagram
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/leads.ts`, `supabase/migrations/` |
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/db/leads.ts`, `src/lib/demo/store.ts` |
+| `cms` | real | The CMS database: Postgres when DATABASE_URL is set, else a local SQLite file seeded with the demo data. | `src/payload.config.ts`, `src/payload/`, `DATABASE_URL` |
 | `deliver` | seam | Sends a saved lead to Plektan and Telegram, each channel on its own, and writes the result back on the lead. | `src/features/leads/deliver-lead.ts` |
 | `plektan` | real | The Plektan CRM API: the source of synced properties and agents, and the target of the leads that we send back. | `src/lib/plektan/client.ts`, `PLEKTAN_API_KEY` |
 | `plektanfx` | mock | Canned Plektan answers and canned lead results, so sync and lead delivery run locally without a key. | `src/lib/plektan/fixtures/leads.ts`, `PLEKTAN_LEADS_FIXTURE` |
@@ -990,7 +995,7 @@ sequenceDiagram
 
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
-| `cron` | real | A scheduled GitHub Actions workflow that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
+| `cron` | real | The scheduler (GitHub Actions, or host cron in production) that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/cron/leads/route.ts`, `src/lib/cron/check-cron-secret.ts` |
 | `retry` | seam | One cron run: requeues skipped channels that are on, delivers due leads, then sends one alert per lead Plektan or Telegram never took. | `src/features/leads/retry-leads.ts`, `src/features/leads/retry-schedule.ts` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |

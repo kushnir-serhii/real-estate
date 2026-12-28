@@ -71,7 +71,15 @@ jobs:
         id: guard
         env:
           PLEKTAN_API_KEY: ${{ secrets.PLEKTAN_API_KEY }}
+          DATA_DRIVER: ${{ vars.DATA_DRIVER }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
+          # On the runner `payload` without these would write into a throwaway SQLite file or disk.
+          if [ "$DATA_DRIVER" = "payload" ] && [ -n "$PLEKTAN_API_KEY" ] && { [ -z "$DATABASE_URL" ] || [ -z "$R2_BUCKET" ]; }; then
+            echo "::error::DATA_DRIVER=payload needs the DATABASE_URL and R2_* secrets"
+            exit 1
+          fi
           if [ -z "$PLEKTAN_API_KEY" ]; then
             echo "::notice::PLEKTAN_API_KEY secret is empty: skipping (fixtures must never be synced into production)."
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -98,6 +106,10 @@ jobs:
         if: steps.guard.outputs.run == 'true'
         # Secrets live on this step only, so install scripts of dependencies never see them.
         env:
+          # `payload` (spec 022): set the repository variable and the two secrets (docs/setup.md).
+          DATA_DRIVER: ${{ vars.DATA_DRIVER }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

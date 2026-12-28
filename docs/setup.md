@@ -45,6 +45,31 @@ Needs Node 24.22 or newer. The CMS is at `/cms`, next to the current admin at `/
 | `DATABASE_URL` | Postgres connection string. Empty = the SQLite demo (`.data/payload.db`; `/tmp` on Vercel), which signs in as the demo admin by itself: **never deploy a real site without `DATABASE_URL`** |
 | `PAYLOAD_SECRET` | long random value (`openssl rand -hex 32`) that signs CMS sessions. Required with `DATABASE_URL` (the build fails without it); the demo falls back to a fixed dev secret. Server only |
 
+The public site, the lead forms, the assistant, the retry cron and the Plektan sync work with `DATA_DRIVER=payload`; the own `/admin` moves to the CMS in slice 5.
+
+### Cron on `payload`
+
+The routes under `/api/cron/` answer only to `Authorization: Bearer <CRON_SECRET>` (empty secret = every call is refused):
+
+| Route | What it does | How often |
+| --- | --- | --- |
+| `POST /api/cron/leads` | retries lead deliveries to Plektan and Telegram | every 30 minutes |
+| `POST /api/cron/sync` (`?full=1`) | Plektan sync inside the app; does nothing without `PLEKTAN_API_KEY`, answers 409 while a run is going | every 30 minutes, `full=1` at night |
+| `POST /api/cron/assistant` | deletes assistant chats older than 30 days | nightly |
+
+**Development:** an external scheduler, `.github/workflows/sync.yml` (its `leads` and `assistant-cleanup` jobs call the routes; its `sync` job runs `pnpm sync` on the runner). For `payload` set the repository variable `DATA_DRIVER=payload`, the secrets `DATABASE_URL` and `PAYLOAD_SECRET`, and all the `R2_*` values: the runner's disk is thrown away, so photos must go to R2.
+
+**Production (HostPro VPS, spec 023):** the host's own cron calls the app on the server itself (not through Cloudflare, which cuts a request off after 100 s). Keep the secret in a root-only file, for example `/etc/diplomathall.cron.env` with `CRON_SECRET=...`, and add to `crontab -e` (server time):
+
+```cron
+*/30 * * * *  . /etc/diplomathall.cron.env && curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/leads > /dev/null
+10,40 7-21 * * *  . /etc/diplomathall.cron.env && curl -fsS -X POST --max-time 5400 -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/sync > /dev/null
+0 3 * * *  . /etc/diplomathall.cron.env && curl -fsS -X POST --max-time 5400 -H "Authorization: Bearer $CRON_SECRET" "http://127.0.0.1:3000/api/cron/sync?full=1" > /dev/null
+30 3 * * *  . /etc/diplomathall.cron.env && curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/assistant > /dev/null
+```
+
+Then leave the repository secrets `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` and `PLEKTAN_API_KEY` of the GitHub workflow empty (its jobs skip themselves), so nothing runs twice.
+
 With Postgres: a production server applies the committed migrations (`src/migrations/`) on start; for development run `pnpm payload migrate` once and after pulling new ones. Then open `/cms` and create the first user (it becomes the admin).
 
 ## Site URL
@@ -219,7 +244,7 @@ GitHub → repo → Settings → Secrets and variables → Actions → New repos
 ### Run it by hand
 Actions → "Plektan sync" → Run workflow (tick **full** for a full sync). The same works locally: `pnpm sync`, `pnpm sync --full`, with flags `--no-revalidate` and `--force-hide` (hide vanished properties even when the safety guard refuses: it refuses if the result is empty or fewer than half of the published Plektan properties would remain).
 
-Guard: with the `supabase` driver and an empty `PLEKTAN_API_KEY`, `pnpm sync` stops with exit code 1 and writes nothing, because the Plektan client would fall back to fixtures and insert fake listings. To sync fixtures on purpose into a local Supabase, run `pnpm sync --fixtures`. With a key set the flag is rejected (exit code 2), so it can't linger in a real command. The demo driver is unaffected (it prints a notice and exits 0).
+Guard: with the `supabase` or `payload` driver and an empty `PLEKTAN_API_KEY`, `pnpm sync` stops with exit code 1 and writes nothing, because the Plektan client would fall back to fixtures and insert fake listings. To sync fixtures on purpose into a development database, run `pnpm sync --fixtures`. With a key set the flag is rejected (exit code 2), so it can't linger in a real command. The in-memory demo driver is unaffected (it prints a notice and exits 0).
 
 ### First real run
 1. Check `PLEKTAN_COUNTRY_ID` / `PLEKTAN_REGION_ID` / `PLEKTAN_LOCALITY_ID` against the Plektan account.

@@ -1,86 +1,23 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
-import { FIXTURE_PHOTO_BASE_URL } from "@/lib/plektan/fixtures/data";
 import { deleteObjects, putObject } from "@/lib/r2";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
+import { describeError, download, shortHash, type PhotoStats } from "@/lib/sync/photo-download";
+import type { PropertyPhotosResult, SyncPhotoRequest } from "../sync";
 
 /**
- * Photo step of the sync (Node only: `sharp` can't run on Workers, so never import this from `src/app`).
- * Properties: Plektan URL -> WebP at 480 / 960 / 1600 px (never upscaled) -> R2
+ * Photo step of the sync on Supabase: Plektan URL -> WebP at 480 / 960 / 1600 px (never upscaled) -> R2
  * `properties/<property_id>/<hash>-<w>.webp`; `property_photos` follows Plektan's order.
- * Agents: `agents/<agent_id>-<hash>.webp`, 256 px.
  */
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 export const PHOTO_WIDTHS = [480, 960, 1600] as const;
 const MAIN_WIDTH = 960;
-const AGENT_WIDTH = 256;
 const WEBP_QUALITY = 80;
-const DOWNLOAD_TIMEOUT_MS = 20_000;
-const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
 /** Parking position while rows swap places (`unique (property_id, position)`). */
 const PARKING_OFFSET = 100_000;
-const AGENT_FIXTURE_BASE_URL = "https://plektan.example/agents";
-
-export type PhotoStats = {
-  /** Photos fetched from Plektan (or the local fixture files). */
-  downloaded: number;
-  /** Objects written to R2 (three per property photo). */
-  uploaded: number;
-  /** Photo rows removed because Plektan no longer lists them. */
-  deleted: number;
-  /** Photos that could not be fetched / converted / stored; retried next run. */
-  failed: number;
-};
-
-export const createPhotoStats = (): PhotoStats => ({ downloaded: 0, uploaded: 0, deleted: 0, failed: 0 });
-
-type Log = (message: string) => void;
-
-const shortHash = (value: string): string => createHash("sha1").update(value).digest("hex").slice(0, 10);
-
-const isPlektanFixtureMode = (): boolean => (process.env.PLEKTAN_API_KEY?.trim() ?? "") === "";
-
-// ---- download ---------------------------------------------------------------
-
-const readFixtureFile = async (url: string): Promise<Buffer | null> => {
-  if (url.startsWith(`${FIXTURE_PHOTO_BASE_URL}/`)) {
-    const name = path.basename(url.slice(FIXTURE_PHOTO_BASE_URL.length + 1)).replace(/\.[a-z]+$/i, "");
-    if (!/^[a-z0-9-]+$/i.test(name)) throw new Error("unexpected fixture photo name");
-    return readFile(path.join(process.cwd(), "public", "placeholders", `${name}.webp`));
-  }
-  if (url.startsWith(`${AGENT_FIXTURE_BASE_URL}/`)) {
-    // No local file for people: a plain square stands in.
-    return sharp({ create: { width: 512, height: 512, channels: 3, background: "#9aa5b1" } })
-      .png()
-      .toBuffer();
-  }
-  return null;
-};
-
-const download = async (url: string): Promise<Buffer> => {
-  if (isPlektanFixtureMode()) {
-    const local = await readFixtureFile(url);
-    if (local !== null) return local;
-  }
-  if (!/^https?:\/\//i.test(url)) throw new Error("not an http(s) URL");
-  const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const type = response.headers.get("content-type") ?? "";
-  if (!type.toLowerCase().startsWith("image/")) throw new Error("not an image");
-  const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > MAX_DOWNLOAD_BYTES) throw new Error("image too large");
-  const body = Buffer.from(await response.arrayBuffer());
-  if (body.length > MAX_DOWNLOAD_BYTES) throw new Error("image too large");
-  return body;
-};
-
-const describeError = (error: unknown): string => (error instanceof Error ? error.message : "unknown error");
 
 // ---- property photos --------------------------------------------------------
 
@@ -144,13 +81,6 @@ const buildPhoto = async (propertyId: string, source: string, stats: PhotoStats)
   return { source_url: source, r2_key: main.key, width: largest.width, height: largest.height, sizes };
 };
 
-export type PropertyPhotosResult = {
-  /** Rows were added, removed or reordered (the property page needs a cache refresh). */
-  changed: boolean;
-  /** Photos that failed this run; the caller marks the property for a retry. */
-  failed: number;
-};
-
 /**
  * Makes `property_photos` of one property match Plektan's list. Photos whose `source_url` is stored
  * are kept untouched (no download, no upload); new ones are converted and uploaded; missing ones
@@ -158,10 +88,7 @@ export type PropertyPhotosResult = {
  */
 export const syncPropertyPhotos = async (
   admin: Admin,
-  propertyId: string,
-  sources: readonly string[],
-  stats: PhotoStats,
-  log: Log,
+  { propertyId, sources, stats, log }: SyncPhotoRequest,
 ): Promise<PropertyPhotosResult> => {
   const wanted = [...new Set(sources)];
   const { data, error } = await admin
@@ -230,52 +157,4 @@ export const syncPropertyPhotos = async (
   }
 
   return { changed, failed };
-};
-
-// ---- agent photos -----------------------------------------------------------
-
-export type AgentPhotoInput = { id: string; url: string | null };
-
-/**
- * Copies each agent's Plektan photo once: the key carries a hash of the source URL, so an unchanged
- * URL is skipped and a changed one produces a new key (the old object is removed).
- * Returns true when any agent's `photo_url` changed.
- */
-export const syncAgentPhotos = async (
-  admin: Admin,
-  agents: readonly AgentPhotoInput[],
-  stats: PhotoStats,
-  log: Log,
-): Promise<boolean> => {
-  const withUrl = agents.filter((agent): agent is { id: string; url: string } => agent.url !== null && agent.url !== "");
-  if (withUrl.length === 0) return false;
-  const { data, error } = await admin.from("agents").select("id, photo_url").in("id", withUrl.map((agent) => agent.id));
-  if (error) throw new Error(`sync: loading agent photos failed: ${error.message}`);
-  const current = new Map(data.map((row) => [row.id, row.photo_url]));
-
-  let changed = false;
-  for (const agent of withUrl) {
-    const key = `agents/${agent.id}-${shortHash(agent.url)}.webp`;
-    const previous = current.get(agent.id) ?? null;
-    if (previous === key) continue;
-    try {
-      const original = await download(agent.url);
-      stats.downloaded += 1;
-      const body = await sharp(original)
-        .rotate()
-        .resize({ width: AGENT_WIDTH, withoutEnlargement: true })
-        .webp({ quality: WEBP_QUALITY })
-        .toBuffer();
-      await putObject(key, body, "image/webp");
-      stats.uploaded += 1;
-      const { error: updateError } = await admin.from("agents").update({ photo_url: key }).eq("id", agent.id);
-      if (updateError) throw new Error(updateError.message);
-      changed = true;
-      if (previous !== null && previous.startsWith("agents/")) await deleteObjects([previous]);
-    } catch (photoError) {
-      stats.failed += 1;
-      log(`sync: photo of agent ${agent.id} failed: ${describeError(photoError)}`);
-    }
-  }
-  return changed;
 };
