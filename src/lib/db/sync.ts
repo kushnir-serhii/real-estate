@@ -1,5 +1,4 @@
 import "server-only";
-import { loadByDriver } from "@/lib/data-driver";
 import type { MappedPropertyRow } from "@/lib/sync/map-property";
 import type { PhotoStats } from "@/lib/sync/photo-download";
 import type { SyncDriver } from "./driver-types";
@@ -63,9 +62,5 @@ export type SyncPhotoRequest = {
   log: (message: string) => void;
 };
 
-export const getSyncDriver = (): Promise<SyncDriver> =>
-  loadByDriver<SyncDriver>({
-    demo: () => Promise.reject(new Error("sync: the in-memory demo has nothing to sync")),
-    supabase: async () => (await import("@/lib/db/supabase/sync")).supabaseSyncDriver,
-    payload: async () => (await import("@/lib/db/payload/sync")).payloadSyncDriver,
-  });
+export const getSyncDriver = async (): Promise<SyncDriver> =>
+  (await import("./payload/sync")).payloadSyncDriver;

@@ -1,8 +1,7 @@
-import type { Database } from "@/lib/supabase/database.types";
+import type { PropertyRow } from "../../db/rows";
 import type { SeedPhotoFile } from "./photos";
 import type { SeedProperty } from "./properties";
 
-type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
 type Agent = SeedProperty["agent"];
 
 /**

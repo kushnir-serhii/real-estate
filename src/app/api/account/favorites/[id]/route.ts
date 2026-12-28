@@ -7,7 +7,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const idSchema = z.uuid();
 
-/** Saves the property: answers the resulting `{ ids }` (`null` on the demo driver when this process has no record of the list). */
+/** Saves the property: answers the resulting `{ ids }` (`null` on the demo when this process has no record of the list). */
 export const POST = async (request: Request, { params }: RouteContext) => {
   const guard = await guardAccountApi(request, { write: true });
   if (!guard.ok) return guard.response;

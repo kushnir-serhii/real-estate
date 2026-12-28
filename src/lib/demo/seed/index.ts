@@ -1,7 +1,6 @@
-import type { Database } from "@/lib/supabase/database.types";
-import { DEMO_ADMIN } from "../session";
 import { DEMO_VISITOR } from "../visitor-session";
-import type { DemoData } from "../store";
+import type { PostRow, PropertyRow } from "../../db/rows";
+import type { DemoData } from "./types";
 import { SEED_AGENT_KEYS, SEED_AGENTS } from "./agents";
 import { buildSeedLeads } from "./leads";
 import { SEED_PAGES } from "./pages";
@@ -10,10 +9,7 @@ import { SEED_PHOTO_FILES, SEED_PHOTO_SETS } from "./photos";
 import { EXTRA_PHOTO_SETS, EXTRA_SEED_PROPERTIES } from "./extra-properties";
 import { SEED_PROPERTIES } from "./properties";
 
-type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
-type PostRow = Database["public"]["Tables"]["posts"]["Row"];
-
-/** Units of each currency per 1 USD (as in supabase/seed.sql). */
+/** Units of each currency per 1 USD. */
 export const SEED_EXCHANGE_RATES = { UAH: 41.5, EUR: 0.92 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,7 +21,7 @@ const propertyId = (index: number): string => `00000000-0000-4000-8001-${String(
 const photoId = (index: number): string => `00000000-0000-4000-8002-${String(index + 1).padStart(12, "0")}`;
 const postId = (index: number): string => `00000000-0000-4000-8003-${String(index + 1).padStart(12, "0")}`;
 
-/** `price_usd` as the SQL seed derives it: the amount itself in USD, otherwise round(amount / rate). */
+/** `price_usd` as the site derives it: the amount itself in USD, otherwise round(amount / rate). */
 const toUsd = (amount: number | null, currency: PropertyRow["currency"]): number | null => {
   if (amount === null || currency === null) return null;
   return currency === "USD" ? amount : Math.round(amount / SEED_EXCHANGE_RATES[currency]);
@@ -128,20 +124,14 @@ export const buildDemoSeed = (now: number): DemoData => {
     posts,
     post_properties,
     settings: {
-      id: true,
       exchange_rates: { ...SEED_EXCHANGE_RATES },
       properties_source: "admin",
       last_sync_at: null,
       sync_cursor: null,
-      updated_at: nowIso,
     },
     leads: sampleLeads.leads,
     ai_conversations: sampleLeads.ai_conversations,
     ai_messages: sampleLeads.ai_messages,
-    ai_usage: [],
-    admins: [
-      { user_id: DEMO_ADMIN.userId, email: DEMO_ADMIN.email, created_at: nowIso },
-    ],
     visitors: [{ ...DEMO_VISITOR, sessionVersion: 0 }],
     // The demo visitor's saved properties, newest first: published ones only.
     favorites: SEED_VISITOR_FAVORITE_SLUGS.map((slug, index) => {

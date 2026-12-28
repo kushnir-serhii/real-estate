@@ -9,9 +9,17 @@ vi.mock("next/headers", () => ({
 // React `cache` memoises per request; outside one it must not hold results between tests.
 vi.mock("react", async (importOriginal) => ({ ...(await importOriginal<typeof import("react")>()), cache: <T>(fn: T): T => fn }));
 
+// A visitor the store doesn't know is accepted: the cookie is signed.
+vi.mock("@/lib/db/payload/visitors", () => ({
+  findVisitor: async () => null,
+  signInDemoVisitor: vi.fn(),
+  bumpVisitorSessionVersion: vi.fn(),
+  deleteVisitor: vi.fn(),
+}));
+
 const { getUserSession } = await import("./user-session");
 
-describe("getUserSession (demo driver)", () => {
+describe("getUserSession (demo)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     jar.clear();
@@ -23,14 +31,14 @@ describe("getUserSession (demo driver)", () => {
   };
 
   it("returns the visitor when accounts are on", async () => {
-    vi.stubEnv("DATA_DRIVER", "demo");
+    vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_ACCOUNTS", "");
     await withCookie();
     expect(await getUserSession()).toEqual({ state: "user", userId: DEMO_VISITOR.userId, email: DEMO_VISITOR.email, name: DEMO_VISITOR.name });
   });
 
   it("is anonymous when accounts are off, whatever the cookie says", async () => {
-    vi.stubEnv("DATA_DRIVER", "demo");
+    vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_ACCOUNTS", "off");
     await withCookie();
     expect(await getUserSession()).toEqual({ state: "anonymous" });

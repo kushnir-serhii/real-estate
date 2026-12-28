@@ -88,11 +88,13 @@ export const payloadPostsDriver: PostsDriver = {
       },
       populate: {
         ...COVER_POPULATE,
-        agents: { name: true, phones: true, email: true, photo_url: true },
+        agents: { name: true, phones: true, email: true, photo: true },
+        "agent-photos": { prefix: true, filename: true, url: true },
         properties: { slug: true },
       },
       limit: 1,
-      depth: 1,
+      // 2: the author's photo.
+      depth: 2,
       overrideAccess: false,
     });
     const doc = docs[0];

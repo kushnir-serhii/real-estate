@@ -2,6 +2,7 @@ import type { Access, CollectionBeforeChangeHook, CollectionConfig } from "paylo
 
 import { adminField, adminOnly, isAdminUser, isStaffUser, type UserRole } from "../access";
 import { selectOptions } from "../fields";
+import { passwordMailDisabled } from "../endpoints/no-password-mail";
 
 const ROLE_LABELS: Record<UserRole, string> = { admin: "Адміністратор", realtor: "Рієлтор" };
 
@@ -36,6 +37,8 @@ export const Users: CollectionConfig = {
     delete: adminOnly,
     unlock: adminOnly,
   },
+  // No mail service: an admin sets a staff member's new password, and everyone can change their own.
+  endpoints: passwordMailDisabled,
   hooks: { beforeChange: [firstUserIsAdmin] },
   fields: [
     { name: "name", type: "text", label: "Ім’я" },

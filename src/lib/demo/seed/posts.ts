@@ -1,9 +1,8 @@
 import type { BlogCategory } from "@/constants/blog";
-import type { Database } from "@/lib/supabase/database.types";
+import type { PostRow } from "../../db/rows";
 import type { SeedAgentKey } from "./agents";
 import type { SeedPhotoFile } from "./photos";
 
-type PostRow = Database["public"]["Tables"]["posts"]["Row"];
 
 /** A post as the seed describes it: the publish date is relative (days ago), the agent a short key, covers and related properties by file / slug. */
 export type SeedPost = Pick<PostRow, "slug" | "title" | "excerpt" | "body" | "tags" | "cover_alt" | "seo_title" | "seo_description" | "noindex"> & {

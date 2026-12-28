@@ -1,5 +1,8 @@
-import { APIError, type CollectionBeforeValidateHook, type ImageSize, type UploadConfig } from "payload";
+import { randomBytes } from "node:crypto";
+import path from "node:path";
+import { APIError, type CollectionBeforeOperationHook, type CollectionBeforeValidateHook, type ImageSize, type UploadConfig } from "payload";
 
+import { isStaffUser } from "../access";
 import { getMediaDir } from "../storage";
 
 /** The widths of today's R2 objects. Never upscaled: a narrower photo keeps its own width. */
@@ -14,6 +17,15 @@ export const requireFile: CollectionBeforeValidateHook = ({ data, operation, req
     throw new APIError("Додайте файл", 400, undefined, true);
   }
   return data;
+};
+
+/**
+ * A file uploaded by staff is stored under a random name, as the sync does: camera names don't become public URLs, and
+ * a name freed by a delete is never reused (R2 objects are cached for a long time).
+ */
+export const nameUploadByToken: CollectionBeforeOperationHook = ({ args, req }) => {
+  if (req.file && isStaffUser(req.user)) req.file.name = `${randomBytes(5).toString("hex")}${path.extname(req.file.name).toLowerCase()}`;
+  return args;
 };
 
 const WEBP = { format: "webp", options: { quality: 80 } } as const;

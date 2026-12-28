@@ -9,11 +9,14 @@ export type PageSlug = (typeof PAGE_SLUGS)[number];
 
 /**
  * «Чернетка» notice of the built-in privacy text (used only while the `pages` row is missing).
- * Once the page is saved in /admin/pages, `pages.is_draft` decides.
+ * Once the page exists in the admin, `pages.is_draft` decides.
  */
 export const DEFAULT_PRIVACY_IS_DRAFT = true;
 
-/** Built-in content, shown when the `pages` row is missing or Supabase is unavailable. Mock — replace for the real agency. */
+/** What a page may hold (the CMS checks it). */
+export const PAGE_LIMITS = { title: 120, body: 50_000, seoTitle: 120, seoDescription: 320 } as const;
+
+/** Built-in content, shown when the `pages` row is missing or can't be read. Mock — replace for the real agency. */
 export const DEFAULT_PAGES: Record<PageSlug, PageContent> = {
   home: {
     title: "Нерухомість у Києві та передмісті",

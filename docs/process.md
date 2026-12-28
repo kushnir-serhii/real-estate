@@ -81,7 +81,7 @@ Scope changes go into the spec first, then into the code.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every PR and on `main`, without secrets: `pnpm audit --prod`; typecheck, lint, tests, the production build and `pnpm smoke` on it; and the migrations, RLS and driver contract tests on a throwaway local Supabase (locally those tests are skipped without Docker). Merge only when it is green.
+`.github/workflows/ci.yml` runs on every PR and on `main`, without secrets: `pnpm audit --prod`; typecheck, lint, tests, the production build and `pnpm smoke` on it; and, on a throwaway Postgres, the migrations, the demo seed and the driver contract tests (locally the tests run on SQLite). Merge only when it is green.
 
 ## Other commands you can give
 

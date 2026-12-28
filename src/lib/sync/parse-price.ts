@@ -1,7 +1,7 @@
-import type { Database } from "@/lib/supabase/database.types";
+import type { PropertyCurrency } from "@/lib/db/rows";
 import { decodeHtmlEntities } from "./html-text";
 
-type Currency = Database["public"]["Enums"]["currency"];
+type Currency = PropertyCurrency;
 
 export type ParsedPrice = {
   amount: number;

@@ -5,7 +5,6 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { toNextRedirects } from "./src/constants/redirects";
 import { SECURITY_HEADERS } from "./src/constants/security-headers";
 import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
-import { isDemoEnv } from "./src/lib/data-driver";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -14,8 +13,15 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   poweredByHeader: false,
-  redirects: async () => toNextRedirects(),
-  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
+  redirects: async () => [
+    // The admin lived at `/cms` while the own admin still held `/admin` (spec 022).
+    { source: "/cms/:path*", destination: "/admin/:path*", permanent: true },
+    ...toNextRedirects(),
+  ],
+  headers: async () => [
+    { source: "/:path*", headers: SECURITY_HEADERS },
+    { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+  ],
   turbopack: {
     rules: {
       "*.css": {
@@ -38,18 +44,18 @@ const withCms = (config: NextConfig): NextConfig => {
     ...wrapped,
     headers: async () =>
       ((await headers?.()) ?? []).map((rule) =>
-        rule.headers.some((header) => header.key === "Critical-CH") ? { ...rule, source: "/cms/:path*" } : rule,
+        rule.headers.some((header) => header.key === "Critical-CH") ? { ...rule, source: "/admin/:path*" } : rule,
       ),
   };
 };
 
 const createConfig = (phase: string): NextConfig => {
   if (phase === PHASE_PRODUCTION_BUILD) {
-    const driver = assertBuildEnv();
+    const demo = assertBuildEnv();
     // The config is loaded by several build processes: say it once.
-    if (isDemoEnv(process.env) && process.env.DIPLOMAT_HALL_BUILD_LOGGED !== "1") {
+    if (demo && process.env.DIPLOMAT_HALL_BUILD_LOGGED !== "1") {
       process.env.DIPLOMAT_HALL_BUILD_LOGGED = "1";
-      console.log(`[demo mode] building on mock data (DATA_DRIVER=${driver}): no Supabase, Cloudflare or keys needed.`);
+      console.log("[demo mode] building on mock data in SQLite (no DATABASE_URL): no database, Cloudflare or keys needed.");
       for (const warning of demoBuildWarnings()) console.warn(`[demo mode] ${warning}`);
     }
   }

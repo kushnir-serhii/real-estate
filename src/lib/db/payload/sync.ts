@@ -1,10 +1,10 @@
 import "server-only";
 import sharp from "sharp";
-import type { Property, PropertyPhoto } from "@/payload-types";
+import type { AgentPhoto, Property, PropertyPhoto } from "@/payload-types";
 import { describeError, download, shortHash } from "@/lib/sync/photo-download";
 import type { SyncDriver } from "../driver-types";
 import type { PropertyPhotosResult, SyncPhotoRequest, SyncPropertyPatch } from "../sync";
-import { getCms, idOf } from "./client";
+import { getCms, idOf, populated } from "./client";
 
 /** The Plektan sync on the Local API: server code only, so access rules are bypassed, as the service role did. */
 
@@ -206,21 +206,41 @@ export const payloadSyncDriver: SyncDriver = {
     if (errors.length > 0) throw new Error(`sync: deactivating ${errors.length} agent(s) failed`);
   },
 
-  fetchAgentPhotos: async (ids) => {
+  fetchAgentPhotoSources: async (ids) => {
     const cms = await getCms();
     const { docs } = await cms.find({
       collection: "agents",
       where: { id: { in: [...ids] } },
-      select: { photo_url: true },
+      select: { photo: true },
+      populate: { "agent-photos": { source_url: true } },
       pagination: false,
+      depth: 1,
+      overrideAccess: true,
+    });
+    return new Map(docs.map((doc) => [doc.id, populated<AgentPhoto>(doc.photo)?.source_url ?? null]));
+  },
+
+  setAgentPhoto: async (id, { sourceUrl, data }) => {
+    const cms = await getCms();
+    const agent = await cms.findByID({
+      collection: "agents",
+      id,
+      select: { photo: true },
+      populate: { "agent-photos": { source_url: true } },
+      depth: 1,
+      overrideAccess: true,
+    });
+    const previous = populated<AgentPhoto>(agent.photo);
+    const photo = await cms.create({
+      collection: "agent-photos",
+      data: { source_url: sourceUrl, prefix: "agents" },
+      file: await toUpload(data, `${id}-${shortHash(sourceUrl)}`),
       depth: 0,
       overrideAccess: true,
     });
-    return new Map(docs.map((doc) => [doc.id, doc.photo_url ?? null]));
-  },
-
-  setAgentPhoto: async (id, key) => {
-    await (await getCms()).update({ collection: "agents", id, data: { photo_url: key }, depth: 0, overrideAccess: true });
+    await cms.update({ collection: "agents", id, data: { photo: photo.id }, depth: 0, overrideAccess: true });
+    // A photo uploaded by hand is kept (it has no source); a synced one goes with its files.
+    if (previous?.source_url) await cms.delete({ collection: "agent-photos", id: previous.id, depth: 0, overrideAccess: true });
   },
 
   saveSyncState: async (state) => {

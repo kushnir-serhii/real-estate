@@ -6,7 +6,7 @@ import { ensureVisitorRecord, findVisitor } from "./visitors";
 
 /**
  * Every statement on `favorites` runs as that customer (`overrideAccess: false`), so the collection's access rules are
- * the guard, as RLS was. Like the demo driver, a visitor without an account record is answered with `null`.
+ * the guard. A visitor without an account record is answered with `null`.
  */
 
 type Row = { id: string; propertyId: string; createdAt: string };

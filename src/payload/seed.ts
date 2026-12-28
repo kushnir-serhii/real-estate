@@ -55,7 +55,7 @@ const copyUpload = async (payload: Payload, template: PropertyPhoto, name: strin
   return { filename: await copy(template.filename ?? ""), mimeType, filesize, width, height, sizes };
 };
 
-export const seedDemoData = async (payload: Payload): Promise<SeedReport> => {
+export const seedDemoData = async (payload: Payload, { resetSettings = false } = {}): Promise<SeedReport> => {
   const seed = buildDemoSeed(Date.now());
   const created: SeedReport = {};
 
@@ -209,7 +209,7 @@ export const seedDemoData = async (payload: Payload): Promise<SeedReport> => {
 
   // The global has no row until it is saved for the first time.
   const settings = await payload.findGlobal({ slug: "settings", depth: 0 });
-  if (!settings.createdAt) {
+  if (!settings.createdAt || resetSettings) {
     const { exchange_rates, properties_source, last_sync_at, sync_cursor } = seed.settings;
     await payload.updateGlobal({
       slug: "settings",

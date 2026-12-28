@@ -1,9 +1,11 @@
 import type { CollectionConfig, Field } from "payload";
 
 import { CURRENCIES, DEALS, PROPERTY_TYPES } from "../../lib/db/property-values";
-import { adminOnly, staffField, staffOnly, staffOr } from "../access";
+import { staffField, staffOnly, staffOr } from "../access";
 import { selectOptions, sourceField, wholeNumber } from "../fields";
 import { deletePropertyChildren, linkPropertyPhotos, setHiddenAt } from "../hooks/property-hooks";
+import { applyStaffPropertyRules } from "../hooks/staff-property";
+import { deleteDraft, publishField, staffFieldInAdminMode, staffInAdminMode } from "../source-mode";
 
 const DEAL_LABELS: Record<(typeof DEALS)[number], string> = {
   sell: "Продаж",
@@ -23,10 +25,16 @@ const STATUS_LABELS = { published: "Опубліковано", hidden: "Прих
 // Columns the public never read (`raw`, `house`) and the internal link to the agent.
 const staffRead = { read: staffField };
 
+// The catalogue's data: in Plektan mode it is read-only (only the search texts and «Ексклюзив» stay editable).
+const content = { create: staffFieldInAdminMode, update: staffFieldInAdminMode };
+// Written by the server alone (hooks and the sync).
+const serverOnly = { create: () => false, update: () => false };
+
 const readOnlyDate = (name: string, label: string): Field => ({
   name,
   type: "date",
   label,
+  access: serverOnly,
   admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime" } },
 });
 
@@ -35,97 +43,102 @@ export const Properties: CollectionConfig = {
   labels: { singular: "Об’єкт", plural: "Об’єкти" },
   admin: { group: "Нерухомість", useAsTitle: "title", defaultColumns: ["title", "deal", "property_type", "status"] },
   access: {
-    create: staffOnly,
+    create: staffInAdminMode,
     read: staffOr({ status: { equals: "published" } }),
     update: staffOnly,
-    delete: adminOnly,
+    delete: deleteDraft,
   },
+  disableDuplicate: true,
   indexes: [
     { fields: ["source", "external_id"], unique: true },
     { fields: ["status", "deal", "property_type"] },
   ],
   hooks: {
-    beforeChange: [setHiddenAt],
+    beforeChange: [applyStaffPropertyRules, setHiddenAt],
     afterChange: [linkPropertyPhotos],
     beforeDelete: [deletePropertyChildren],
   },
   fields: [
-    { name: "title", type: "text", label: "Назва", required: true },
+    { name: "title", type: "text", label: "Назва", required: true, access: content },
     {
       name: "slug",
       type: "text",
       label: "Адреса сторінки",
       required: true,
       unique: true,
-      // Stable once published: it is in the search index. Server code (sync) is not bound by this.
-      access: { update: ({ doc }) => !doc?.published_at },
+      // Built from the title by the server and stable once published (it is in the search index).
+      access: serverOnly,
+      admin: { readOnly: true, position: "sidebar" },
+      // Empty in the form: the server fills it in before saving.
+      validate: (): true => true,
     },
-    { name: "description", type: "textarea", label: "Опис" },
+    { name: "description", type: "textarea", label: "Опис", access: content },
     {
       name: "photos",
       type: "upload",
       relationTo: "property-photos",
       hasMany: true,
       label: "Фото",
+      access: content,
       admin: { description: "Перетягніть, щоб змінити порядок. Перше фото — головне." },
     },
     {
       type: "row",
       fields: [
-        { name: "deal", type: "select", label: "Угода", required: true, options: selectOptions(DEAL_LABELS) },
-        { name: "property_type", type: "select", label: "Тип", required: true, options: selectOptions(PROPERTY_TYPE_LABELS) },
-        { name: "prop_kind", type: "text", label: "Вид (код Plektan)" },
+        { name: "deal", type: "select", label: "Угода", required: true, options: selectOptions(DEAL_LABELS), access: content },
+        { name: "property_type", type: "select", label: "Тип", required: true, options: selectOptions(PROPERTY_TYPE_LABELS), access: content },
+        { name: "prop_kind", type: "text", label: "Вид (код Plektan)", access: content },
       ],
     },
     {
       type: "row",
       fields: [
-        wholeNumber("price_amount", "Ціна"),
-        { name: "currency", type: "select", label: "Валюта", options: CURRENCIES.map((value) => ({ value, label: value })) },
-        wholeNumber("price_usd", "Ціна в доларах", { index: true }),
-        wholeNumber("price_per_m2", "Ціна за м²"),
+        wholeNumber("price_amount", "Ціна", { access: content }),
+        { name: "currency", type: "select", label: "Валюта", options: CURRENCIES.map((value) => ({ value, label: value })), access: content },
+        wholeNumber("price_usd", "Ціна в доларах", { index: true, access: serverOnly, admin: { readOnly: true } }),
+        wholeNumber("price_per_m2", "Ціна за м²", { access: serverOnly, admin: { readOnly: true } }),
       ],
     },
     {
       type: "row",
       fields: [
-        { name: "area_total", type: "number", label: "Площа загальна, м²", min: 0, index: true },
-        { name: "area_life", type: "number", label: "Площа житлова, м²", min: 0 },
-        { name: "area_kitchen", type: "number", label: "Площа кухні, м²", min: 0 },
-        { name: "area_lot", type: "number", label: "Площа ділянки, соток", min: 0 },
+        { name: "area_total", type: "number", label: "Площа загальна, м²", min: 0, index: true, access: content },
+        { name: "area_life", type: "number", label: "Площа житлова, м²", min: 0, access: content },
+        { name: "area_kitchen", type: "number", label: "Площа кухні, м²", min: 0, access: content },
+        { name: "area_lot", type: "number", label: "Площа ділянки, соток", min: 0, access: content },
       ],
     },
     {
       type: "row",
       fields: [
-        wholeNumber("room_count", "Кімнат", { index: true }),
-        { name: "storey", type: "number", label: "Поверх" },
-        { name: "storeys", type: "number", label: "Поверхів у будинку" },
+        wholeNumber("room_count", "Кімнат", { index: true, access: content }),
+        { name: "storey", type: "number", label: "Поверх", access: content },
+        { name: "storeys", type: "number", label: "Поверхів у будинку", access: content },
       ],
     },
     {
       type: "row",
       fields: [
-        { name: "repair", type: "text", label: "Ремонт (код)" },
-        { name: "wall_material", type: "text", label: "Матеріал стін (код)" },
-        { name: "housing_class", type: "text", label: "Клас житла (код)" },
+        { name: "repair", type: "text", label: "Ремонт (код)", access: content },
+        { name: "wall_material", type: "text", label: "Матеріал стін (код)", access: content },
+        { name: "housing_class", type: "text", label: "Клас житла (код)", access: content },
       ],
     },
-    { name: "is_newbuilding", type: "checkbox", label: "Новобудова", required: true, defaultValue: false },
+    { name: "is_newbuilding", type: "checkbox", label: "Новобудова", required: true, defaultValue: false, access: content },
     {
       type: "row",
       fields: [
-        { name: "locality", type: "text", label: "Населений пункт" },
-        { name: "district", type: "text", label: "Район", index: true },
-        { name: "street", type: "text", label: "Вулиця" },
-        { name: "house", type: "text", label: "Номер будинку (не видно на сайті)", access: staffRead },
+        { name: "locality", type: "text", label: "Населений пункт", access: content },
+        { name: "district", type: "text", label: "Район", index: true, access: content },
+        { name: "street", type: "text", label: "Вулиця", access: content },
+        { name: "house", type: "text", label: "Номер будинку (не видно на сайті)", access: { ...staffRead, ...content } },
       ],
     },
     {
       type: "row",
       fields: [
-        { name: "lat", type: "number", label: "Широта" },
-        { name: "lng", type: "number", label: "Довгота" },
+        { name: "lat", type: "number", label: "Широта", access: content },
+        { name: "lng", type: "number", label: "Довгота", access: content },
       ],
     },
     {
@@ -143,6 +156,7 @@ export const Properties: CollectionConfig = {
       required: true,
       defaultValue: "hidden",
       options: selectOptions(STATUS_LABELS),
+      access: { create: publishField, update: publishField },
       admin: { position: "sidebar" },
     },
     { name: "is_exclusive", type: "checkbox", label: "Ексклюзив", required: true, defaultValue: false, admin: { position: "sidebar" } },
@@ -152,7 +166,7 @@ export const Properties: CollectionConfig = {
       relationTo: "agents",
       label: "Агент",
       index: true,
-      access: staffRead,
+      access: { ...staffRead, ...content },
       admin: { position: "sidebar" },
     },
     {
@@ -160,13 +174,14 @@ export const Properties: CollectionConfig = {
       type: "date",
       label: "Опубліковано",
       index: true,
-      admin: { position: "sidebar", date: { pickerAppearance: "dayAndTime" } },
+      access: serverOnly,
+      admin: { position: "sidebar", readOnly: true, date: { pickerAppearance: "dayAndTime" } },
     },
     readOnlyDate("hidden_at", "Знято з сайту"),
-    sourceField({ admin: { position: "sidebar" } }),
-    { name: "external_id", type: "text", label: "Номер у Plektan", admin: { position: "sidebar" } },
+    sourceField({ access: serverOnly, admin: { position: "sidebar", readOnly: true } }),
+    { name: "external_id", type: "text", label: "Номер у Plektan", access: serverOnly, admin: { position: "sidebar", readOnly: true } },
     readOnlyDate("source_updated_at", "Змінено в Plektan"),
     readOnlyDate("synced_at", "Отримано з Plektan"),
-    { name: "raw", type: "json", label: "Відповідь Plektan", access: staffRead, admin: { readOnly: true } },
+    { name: "raw", type: "json", label: "Відповідь Plektan", access: { ...staffRead, ...serverOnly }, admin: { readOnly: true } },
   ],
 };

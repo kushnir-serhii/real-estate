@@ -1,5 +1,5 @@
 // Opens the main routes of a running production build and checks the status codes: `pnpm smoke` (SMOKE_URL, default the
-// port of `pnpm start`). A build can compile fine and still answer 500 (the CMS opens its database on first request).
+// port of `pnpm start`). A build can compile fine and still answer 500 (Payload opens its database on first request).
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3000";
 const WAIT_S = 90;
 
@@ -15,10 +15,9 @@ const EXPECTED = [
   ["/sitemap.xml", 200],
   ["/robots.txt", 200],
   ["/api/price-histogram", 200],
-  ["/admin", 307],
-  ["/admin/leads", 307],
-  ["/admin/sign-in", 200],
-  ["/cms", 200],
+  ["/admin", 200],
+  ["/admin/login", 200],
+  ["/cms", 308],
   ["/api/cms/users/me", 200],
   ["/no-such-page", 404],
 ];

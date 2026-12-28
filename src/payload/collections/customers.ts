@@ -1,6 +1,7 @@
 import type { Access, CollectionConfig } from "payload";
 
 import { adminField, adminOnly, isAdminUser, isCustomerUser } from "../access";
+import { passwordMailDisabled } from "../endpoints/no-password-mail";
 
 const adminOrOwnAccount: Access = ({ req }) => {
   if (isAdminUser(req.user)) return true;
@@ -31,7 +32,10 @@ export const Customers: CollectionConfig = {
   },
   // Payload's own `first-register` creates the first account of an auth collection without any access check.
   // A custom endpoint with the same path takes its place.
-  endpoints: [{ path: "/first-register", method: "post", handler: () => new Response(null, { status: 403 }) }],
+  endpoints: [
+    { path: "/first-register", method: "post", handler: () => new Response(null, { status: 403 }) },
+    ...passwordMailDisabled,
+  ],
   hooks: {
     beforeDelete: [
       async ({ id, req }) => {

@@ -9,7 +9,7 @@ import { getUserAuthDriver } from "@/lib/auth/user-session";
 import { mergeUserFavorites } from "@/lib/db/user-favorites";
 
 /**
- * The end of the Google round-trip (spec 019): exchange the code (PKCE on Supabase; a state nonce on the demo stub),
+ * The end of the Google round-trip (spec 019): exchange the code (a state nonce on the demo stub),
  * merge the browser's saved ids (cookie `dh_merge`, set by `signInWithGoogle`) into the account, set the `dh_account`
  * hint and go to `next`. Cancel or failure goes to `/sign-in?error=google`. A failed merge never fails the sign-in:
  * the hint then tells the browser to send its list itself before loading the account's.

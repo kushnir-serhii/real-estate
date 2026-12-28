@@ -7,7 +7,7 @@ export const selectOptions = <Value extends string>(labels: Record<Value, string
   (Object.keys(labels) as Value[]).map((value) => ({ value, label: labels[value] }));
 
 /** Whole number, zero or more (`bigint`/`int … check (>= 0)` in the old schema). */
-export const wholeNumber = (name: string, label: string, extra: Partial<Pick<NumberField, "index" | "admin">> = {}) =>
+export const wholeNumber = (name: string, label: string, extra: Partial<Pick<NumberField, "index" | "admin" | "access">> = {}) =>
   ({
     name,
     label,
@@ -21,7 +21,7 @@ export const wholeNumber = (name: string, label: string, extra: Partial<Pick<Num
 
 export const SOURCE_LABELS = { plektan: "Plektan", admin: "Створено на сайті" } as const;
 
-export const sourceField = (extra: Partial<Pick<SelectField, "defaultValue" | "admin">> = {}) =>
+export const sourceField = (extra: Partial<Pick<SelectField, "defaultValue" | "admin" | "access">> = {}) =>
   ({
     name: "source",
     label: "Звідки запис",

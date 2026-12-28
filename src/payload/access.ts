@@ -1,7 +1,7 @@
 import type { Access, FieldAccess, PayloadRequest, Where } from "payload";
 
 /**
- * Who may do what (the successor of the Supabase RLS policies). Payload's default access is "any signed-in user of any
+ * Who may do what (the database itself has no row rules). Payload's default access is "any signed-in user of any
  * auth collection", so every collection states its access with these helpers: staff (`users`) and visitors
  * (`customers`) are told apart by collection, never by a field a visitor could carry.
  * Server code that must see everything passes `overrideAccess: true`, as the service role did.
@@ -33,7 +33,7 @@ export const staffOr =
   ({ req }) =>
     isStaffUser(req.user) ? true : where;
 
-/** A customer's own rows: `field` holds the customer's id. Staff get nothing (RLS gave them nothing either). */
+/** A customer's own rows: `field` holds the customer's id. Staff get nothing. */
 export const ownedByCustomer =
   (field: string): Access =>
   ({ req }) =>

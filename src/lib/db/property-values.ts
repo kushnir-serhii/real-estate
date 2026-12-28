@@ -1,16 +1,10 @@
-import type { Database } from "@/lib/supabase/database.types";
+// Relative and type-only imports: the Payload config loads this file too.
+import type { Deal, PropertyCurrency, PropertyType } from "./rows";
 
-type Enums = Database["public"]["Enums"];
-
-// Postgres enums (source of truth: generated types). Arrays feed zod and UI option lists.
-export const DEALS = ["sell", "rent_long", "rent_day"] as const satisfies readonly Enums["deal"][];
-export const PROPERTY_TYPES = [
-  "flat",
-  "house",
-  "commercial",
-  "plot",
-] as const satisfies readonly Enums["property_type"][];
-export const CURRENCIES = ["UAH", "USD", "EUR"] as const satisfies readonly Enums["currency"][];
+// The select values of the CMS (source of truth: its generated types). Arrays feed zod and UI option lists.
+export const DEALS = ["sell", "rent_long", "rent_day"] as const satisfies readonly Deal[];
+export const PROPERTY_TYPES = ["flat", "house", "commercial", "plot"] as const satisfies readonly PropertyType[];
+export const CURRENCIES = ["UAH", "USD", "EUR"] as const satisfies readonly PropertyCurrency[];
 export type Currency = (typeof CURRENCIES)[number];
 
 // Plektan value lists (docs/reference/plektan-api.md). Stored as text, so a new value needs no migration.
@@ -58,3 +52,18 @@ export const WALL_MATERIALS = [
 export const HOUSING_CLASSES = ["econom", "business", "elit"] as const;
 
 export type PropKind = (typeof PROP_KINDS)[number];
+
+/** What a property entered in the admin may hold (the sync writes what Plektan sends). */
+export const PROPERTY_LIMITS = {
+  title: 200,
+  address: 120,
+  description: 10_000,
+  seoTitle: 120,
+  seoDescription: 300,
+  maxPrice: 1_000_000_000_000,
+  maxArea: 1_000_000,
+  maxRooms: 100,
+  minStorey: -5,
+  maxStorey: 200,
+  photos: 40,
+} as const;

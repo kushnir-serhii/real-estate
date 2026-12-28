@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+import { describe, expect, it } from "vitest";
 
 import { toTranscript } from "./assistant";
 

@@ -6,6 +6,7 @@ import { buildConfig } from "payload";
 import sharp from "sharp";
 
 import { DEMO_ADMIN } from "./lib/demo/session";
+import { AgentPhotos } from "./payload/collections/agent-photos";
 import { Agents } from "./payload/collections/agents";
 import { AiConversations, AiMessages, AiUsage } from "./payload/collections/assistant";
 import { Customers } from "./payload/collections/customers";
@@ -36,6 +37,7 @@ export default buildConfig({
     Properties,
     PropertyPhotos,
     Agents,
+    AgentPhotos,
     Leads,
     AiConversations,
     AiMessages,
@@ -49,18 +51,20 @@ export default buildConfig({
   ].map(withRevalidation),
   globals: [Settings],
   plugins: [getStoragePlugin()],
-  // `/admin` is still the own admin, and `/api/*` its routes and the site's: Payload keeps to its own prefixes.
-  routes: { admin: "/cms", api: "/api/cms" },
+  // `/api/*` holds the site's own routes: Payload's REST keeps to its own prefix.
+  routes: { admin: "/admin", api: "/api/cms" },
+  // Phone photos run to a few dozen MB.
+  upload: { limits: { fileSize: 30 * 1024 * 1024 }, abortOnLimit: true },
   admin: {
     user: Users.slug,
     // The default is Gravatar, a third-party request.
     avatar: "default",
-    meta: { titleSuffix: " · CMS Diplomat Hall", robots: "noindex, nofollow" },
+    meta: { titleSuffix: " · Адмінка Diplomat Hall", robots: "noindex, nofollow" },
     importMap: {
       baseDir: dirname,
-      importMapFile: path.resolve(dirname, "app/(payload)/cms/importMap.js"),
+      importMapFile: path.resolve(dirname, "app/(payload)/admin/importMap.js"),
     },
-    // One-click demo, like the own admin's demo sign-in: the form is prefilled, nothing signs in by itself, so an
+    // One-click demo: the form is prefilled, nothing signs in by itself, so an
     // anonymous REST request stays anonymous. Never on Postgres.
     autoLogin: isDemoDatabase ? { email: DEMO_ADMIN.email, password: DEMO_ADMIN_PASSWORD, prefillOnly: true } : false,
   },

@@ -3,7 +3,7 @@ import { DEALS, PROPERTY_TYPES } from "@/lib/db/property-values";
 import { housingClassSchema, propKindSchema, repairSchema, wallMaterialSchema } from "@/lib/db/property-schemas";
 import type { ExchangeRates } from "@/lib/db/settings";
 import type { PlektanListItem, PlektanViewItem } from "@/lib/plektan";
-import type { Json, TablesInsert } from "@/lib/supabase/database.types";
+import type { Json, PropertyRow } from "@/lib/db/rows";
 import { htmlToPlainText } from "./html-text";
 import { parsePrice } from "./parse-price";
 import { buildPropertyTitle } from "./property-title";
@@ -11,36 +11,39 @@ import { buildPropertyTitle } from "./property-title";
 export { createSlug } from "./slugify";
 
 /** Columns the mapper decides; the rest (id, slug, status, published_at, agent_id, lat, lng, synced_at, ...) belong to the sync job. */
-export type MappedPropertyRow = Omit<
-  TablesInsert<"properties">,
-  | "id"
-  | "slug"
-  | "status"
-  | "published_at"
-  | "agent_id"
-  | "lat"
-  | "lng"
-  | "synced_at"
-  | "created_at"
-  | "updated_at"
-  | "seo_title"
-  | "seo_description"
+type RequiredColumns =
+  | "deal"
+  | "property_type"
+  | "source"
+  | "external_id"
+  | "title"
+  | "description"
+  | "price_amount"
+  | "currency"
+  | "price_usd"
+  | "price_per_m2"
+  | "source_updated_at"
+  | "raw";
+
+export type MappedPropertyRow = Partial<
+  Omit<
+    PropertyRow,
+    | RequiredColumns
+    | "id"
+    | "slug"
+    | "status"
+    | "published_at"
+    | "agent_id"
+    | "lat"
+    | "lng"
+    | "synced_at"
+    | "created_at"
+    | "updated_at"
+    | "seo_title"
+    | "seo_description"
+  >
 > &
-  Required<
-    Pick<
-      TablesInsert<"properties">,
-      | "source"
-      | "external_id"
-      | "title"
-      | "description"
-      | "price_amount"
-      | "currency"
-      | "price_usd"
-      | "price_per_m2"
-      | "source_updated_at"
-      | "raw"
-    >
-  >;
+  Pick<PropertyRow, RequiredColumns>;
 
 export type SkipReason = "mls" | "not_actual" | "unsupported";
 

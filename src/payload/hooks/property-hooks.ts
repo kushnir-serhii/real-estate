@@ -1,5 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionBeforeDeleteHook } from "payload";
 
+import { isStaffUser } from "../access";
+
 /** The SQL triggers and `on delete cascade` rules of `properties`, as Payload hooks. */
 
 type HiddenAtInput = {
@@ -42,9 +44,32 @@ export const deletePropertyChildren: CollectionBeforeDeleteHook = async ({ id, r
   await req.payload.delete({ collection: "property-photos", where: { property: { equals: id } }, req });
 };
 
-export const linkPropertyPhotos: CollectionAfterChangeHook = async ({ doc, req }) => {
+export const linkPropertyPhotos: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  await dropRemovedMedia({ collection: "property-photos", field: "property", ownerId: doc.id, media: doc.photos, previous: previousDoc?.photos, req });
   await linkOwnedMedia({ collection: "property-photos", field: "property", ownerId: doc.id, media: doc.photos, req });
   return doc;
+};
+
+const idsOf = (media: unknown): string[] =>
+  (Array.isArray(media) ? media : [media]).map(idOf).filter((id): id is string => id !== null);
+
+type DropArgs = LinkArgs & { previous: unknown };
+
+/**
+ * A file staff took off its owner is deleted, as the old admin did. Runs before `linkOwnedMedia` (which clears the
+ * back-link). Server code (the sync) removes its own.
+ */
+export const dropRemovedMedia = async ({ collection, field, ownerId, media, previous, req }: DropArgs): Promise<void> => {
+  if (!isStaffUser(req.user) || media === undefined || previous === undefined) return;
+  const kept = new Set(idsOf(media));
+  const removed = idsOf(previous).filter((id) => !kept.has(id));
+  if (removed.length === 0) return;
+  await req.payload.delete({
+    collection,
+    where: { and: [{ id: { in: removed } }, { [field]: { equals: ownerId } }] },
+    depth: 0,
+    req,
+  });
 };
 
 type LinkArgs = {
@@ -67,7 +92,7 @@ const idOf = (value: unknown): string | null => {
  */
 export const linkOwnedMedia = async ({ collection, field, ownerId, media, req }: LinkArgs): Promise<void> => {
   if (media === undefined) return;
-  const ids = (Array.isArray(media) ? media : [media]).map(idOf).filter((id): id is string => id !== null);
+  const ids = idsOf(media);
   await req.payload.update({
     collection,
     where: { and: [{ [field]: { equals: ownerId } }, ...(ids.length > 0 ? [{ id: { not_in: ids } }] : [])] },

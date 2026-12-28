@@ -2,28 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { assertBuildEnv, demoBuildWarnings } from "./build-guard";
 
-const SUPABASE_ENV = { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" };
+const POSTGRES_ENV = {
+  DATABASE_URL: "postgres://localhost/db",
+  PAYLOAD_SECRET: "a-long-enough-secret-for-the-build-guard",
+  NEXT_PUBLIC_SITE_URL: "https://diplomathall.example",
+};
 
 describe("assertBuildEnv", () => {
-  it("passes on the demo driver with no env at all", () => {
-    expect(assertBuildEnv({})).toBe("demo");
-    expect(assertBuildEnv({ DATA_DRIVER: "demo", ...SUPABASE_ENV })).toBe("demo");
+  it("passes on the demo with no env at all", () => {
+    expect(assertBuildEnv({})).toBe(true);
   });
 
-  it("fails on the supabase driver without its public env", () => {
-    expect(() => assertBuildEnv({ DATA_DRIVER: "supabase" })).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
-    expect(() => assertBuildEnv({ DATA_DRIVER: "supabase", NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" })).toThrow(
-      /ANON_KEY/,
-    );
+  it("passes on Postgres with its secret and site URL, or a local build", () => {
+    expect(assertBuildEnv(POSTGRES_ENV)).toBe(false);
+    expect(assertBuildEnv({ ...POSTGRES_ENV, NEXT_PUBLIC_SITE_URL: "", SEO_ALLOW_LOCALHOST: "1" })).toBe(false);
   });
 
-  it("passes on the supabase driver (explicit or auto) with its env", () => {
-    expect(assertBuildEnv({ DATA_DRIVER: "supabase", ...SUPABASE_ENV })).toBe("supabase");
-    expect(assertBuildEnv(SUPABASE_ENV)).toBe("supabase");
-  });
-
-  it("rejects an invalid DATA_DRIVER", () => {
-    expect(() => assertBuildEnv({ DATA_DRIVER: "mongo" })).toThrow(/Invalid DATA_DRIVER/);
+  it("fails on Postgres without the secret or the site URL", () => {
+    expect(() => assertBuildEnv({ ...POSTGRES_ENV, PAYLOAD_SECRET: "" })).toThrow(/PAYLOAD_SECRET/);
+    expect(() => assertBuildEnv({ ...POSTGRES_ENV, NEXT_PUBLIC_SITE_URL: "" })).toThrow(/NEXT_PUBLIC_SITE_URL/);
   });
 
   it("warns about a missing site URL on a demo build only when it matters", () => {

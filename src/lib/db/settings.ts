@@ -1,10 +1,10 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { z } from "zod";
-import { getCacheScope, loadByDriver } from "@/lib/data-driver";
-import type { Database } from "@/lib/supabase/database.types";
+import { getCacheScope } from "@/lib/data-driver";
 import { CACHE_TAGS } from "./cache-tags";
 import type { SettingsDriver } from "./driver-types";
+import type { PropertySource } from "./rows";
 
 /** Units of each currency per 1 USD. */
 export const exchangeRatesSchema = z.object({
@@ -13,20 +13,21 @@ export const exchangeRatesSchema = z.object({
 });
 export type ExchangeRates = z.infer<typeof exchangeRatesSchema>;
 
-type SettingsRow = Database["public"]["Tables"]["settings"]["Row"];
-export type Settings = Omit<SettingsRow, "exchange_rates" | "id"> & { exchange_rates: ExchangeRates };
+export type Settings = {
+  properties_source: PropertySource;
+  last_sync_at: string | null;
+  sync_cursor: string | null;
+  updated_at: string;
+  exchange_rates: ExchangeRates;
+};
 
 /** Rates used when the data can't be read, so public pages still render (matches the DB default). */
 export const DEFAULT_EXCHANGE_RATES: ExchangeRates = { UAH: 41.5, EUR: 0.92 };
 
-const loadDriver = (): Promise<SettingsDriver> =>
-  loadByDriver<SettingsDriver>({
-    demo: async () => (await import("@/lib/demo/db/settings")).demoSettingsDriver,
-    supabase: async () => (await import("@/lib/db/supabase/settings")).supabaseSettingsDriver,
-    payload: async () => (await import("@/lib/db/payload/settings")).payloadSettingsDriver,
-  });
+const loadDriver = async (): Promise<SettingsDriver> =>
+  (await import("./payload/settings")).payloadSettingsDriver;
 
-/** The single settings row (service role on Supabase; not cached: sync and admin read it fresh). */
+/** The settings of the site (not cached: the sync reads them fresh). */
 export const getSettings = async (): Promise<Settings> => (await loadDriver()).fetchSettings();
 
 const getCachedExchangeRates = (): Promise<ExchangeRates> =>
@@ -37,8 +38,8 @@ const getCachedExchangeRates = (): Promise<ExchangeRates> =>
   )();
 
 /**
- * Exchange rates for public pages (catalog price filter). Service role on the server because
- * `settings` has no public read; only the rates leave this function. Cached under the `settings` tag.
+ * Exchange rates for public pages (catalog price filter). Read on the server because
+ * the settings have no public read; only the rates leave this function. Cached under the `settings` tag.
  * Never throws: falls back to the default rates with a warning.
  */
 export const getExchangeRates = async (): Promise<ExchangeRates> => {

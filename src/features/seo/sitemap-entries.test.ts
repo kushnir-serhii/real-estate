@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { demoPostsDriver } from "@/lib/demo/db/posts";
 import { blogPaths, buildSitemapEntries, catalogPaths } from "./sitemap-entries";
 
 describe("catalogPaths", () => {
@@ -64,11 +63,5 @@ describe("blog in the sitemap", () => {
     const post = entries.find((e) => e.url === "https://example.test/blog/a-post");
     expect(post?.lastModified).toEqual(new Date("2026-10-05T08:00:00.000Z"));
     expect(entries.some((e) => e.url === "https://example.test/blog?category=tips")).toBe(true);
-  });
-
-  it("demo data: published posts only, the draft is absent", async () => {
-    const posts = await demoPostsDriver.fetchSitemapPosts();
-    expect(posts.length).toBe(8);
-    expect(posts.some((p) => p.slug.endsWith("chernetka"))).toBe(false);
   });
 });

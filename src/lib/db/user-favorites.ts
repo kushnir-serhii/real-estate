@@ -1,21 +1,16 @@
 import "server-only";
-import { loadByDriver } from "@/lib/data-driver";
 import type { UserFavoritesDriver } from "./driver-types";
 
 export { USER_FAVORITES_MAX } from "./user-favorites-values";
 
 /**
  * A signed-in visitor's saved properties (spec 019). Not cached: they are per visitor and change on every heart.
- * Callers pass the `userId` of `getUserSession()`; the Supabase driver also runs under that user's session, so
- * RLS is the last line. Ids come back newest first. `null` (demo driver only) means «this process has no record
+ * Callers pass the `userId` of `getUserSession()`; the CMS also runs every statement as that customer, so its access
+ * rules are the last line. Ids come back newest first. `null` (demo only) means «there is no record
  * of the visitor's list»: answer the client with `ids: null` so it sends its own list back (merge).
  */
-const loadDriver = (): Promise<UserFavoritesDriver> =>
-  loadByDriver<UserFavoritesDriver>({
-    demo: async () => (await import("@/lib/demo/db/user-favorites")).demoUserFavoritesDriver,
-    supabase: async () => (await import("@/lib/db/supabase/user-favorites")).supabaseUserFavoritesDriver,
-    payload: async () => (await import("@/lib/db/payload/user-favorites")).payloadUserFavoritesDriver,
-  });
+const loadDriver = async (): Promise<UserFavoritesDriver> =>
+  (await import("./payload/user-favorites")).payloadUserFavoritesDriver;
 
 export const listUserFavorites = async (userId: string): Promise<string[] | null> =>
   (await loadDriver()).fetchUserFavorites(userId);

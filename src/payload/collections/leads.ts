@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field } from "payload";
 
-import { adminOnly, staffOnly } from "../access";
+import { adminOnly, nobody, staffOnly } from "../access";
+import { retryLeadEndpoint } from "../endpoints/lead-retry";
 import { selectOptions } from "../fields";
 
 const KIND_LABELS = { property_request: "Щодо об’єкта", general: "Загальна", ai: "З асистентом" } as const;
@@ -35,12 +36,19 @@ const delivery = (channel: "plektan" | "telegram", title: string, extra: Field[]
   ],
 });
 
-/** Requests from visitors. Never public; the site writes them in server code (`overrideAccess`). */
+/** Requests from visitors. Never public; the site writes them in server code (`overrideAccess`). Staff only read. */
 export const Leads: CollectionConfig = {
   slug: "leads",
   labels: { singular: "Заявка", plural: "Заявки" },
-  admin: { group: "Заявки", useAsTitle: "name", defaultColumns: ["name", "phone", "kind", "createdAt"] },
-  access: { create: staffOnly, read: staffOnly, update: staffOnly, delete: adminOnly },
+  admin: {
+    group: "Заявки",
+    useAsTitle: "name",
+    defaultColumns: ["name", "phone", "kind", "plektan_status", "telegram_status", "createdAt"],
+    listSearchableFields: ["name", "phone"],
+  },
+  access: { create: nobody, read: staffOnly, update: nobody, delete: adminOnly },
+  disableDuplicate: true,
+  endpoints: [{ path: "/:id/retry", method: "post", handler: retryLeadEndpoint }],
   fields: [
     { name: "kind", type: "select", label: "Вид", required: true, index: true, options: selectOptions(KIND_LABELS) },
     { name: "name", type: "text", label: "Ім’я", required: true },

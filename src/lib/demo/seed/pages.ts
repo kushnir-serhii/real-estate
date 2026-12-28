@@ -1,10 +1,9 @@
-import type { Database } from "@/lib/supabase/database.types";
+import type { PageRow } from "../../db/rows";
 
-type PageRow = Database["public"]["Tables"]["pages"]["Row"];
 
 export type SeedPage = Pick<PageRow, "slug" | "title" | "body" | "seo_title" | "seo_description" | "is_draft" | "noindex">;
 
-/** Ported from supabase/seed.sql. The privacy text is a template, hence `is_draft`. */
+/** The privacy text is a template, hence `is_draft`. */
 export const SEED_PAGES: SeedPage[] = [
   {
     slug: "home",

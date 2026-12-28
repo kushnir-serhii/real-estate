@@ -19,6 +19,6 @@ describe("Payload env", () => {
 
   it("fails a production build on Postgres without PAYLOAD_SECRET", () => {
     expect(() => assertBuildEnv({ DATABASE_URL: "postgres://db" })).toThrow("PAYLOAD_SECRET");
-    expect(assertBuildEnv({ DATABASE_URL: "postgres://db", PAYLOAD_SECRET: "own" })).toBe("demo");
+    expect(assertBuildEnv({ DATABASE_URL: "postgres://db", PAYLOAD_SECRET: "own", SEO_ALLOW_LOCALHOST: "1" })).toBe(false);
   });
 });

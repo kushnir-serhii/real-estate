@@ -2,7 +2,6 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { isCronAuthorized } from "@/lib/cron/check-cron-secret";
-import { getDataDriver } from "@/lib/data-driver";
 import { runSync } from "@/lib/sync/run-sync";
 import { decideSync } from "@/lib/sync/sync-guard";
 
@@ -17,12 +16,11 @@ export const POST = async (request: Request) => {
   if (!isCronAuthorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const decision = decideSync({
-    demo: getDataDriver() === "demo",
     apiKey: process.env.PLEKTAN_API_KEY,
     fixtures: false,
   });
   if (decision.action !== "run") {
-    return NextResponse.json({ status: "skipped", reason: decision.action === "demo" ? "demo" : "PLEKTAN_API_KEY is empty" });
+    return NextResponse.json({ status: "skipped", reason: "PLEKTAN_API_KEY is empty" });
   }
   if (running) return NextResponse.json({ error: "a sync is already running" }, { status: 409 });
 

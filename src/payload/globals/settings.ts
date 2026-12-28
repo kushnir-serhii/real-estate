@@ -1,6 +1,8 @@
 import type { GlobalConfig } from "payload";
 
 import { adminOnly } from "../access";
+import { sourceSummaryEndpoint } from "../endpoints/source-summary";
+import { recomputeUsdPrices } from "../hooks/recompute-prices";
 import { selectOptions } from "../fields";
 import { revalidateSettings } from "../hooks/revalidate";
 
@@ -15,7 +17,8 @@ export const Settings: GlobalConfig = {
   label: "Налаштування",
   admin: { group: "Сайт", hidden: ({ user }) => user?.collection !== "users" || user.role !== "admin" },
   access: { read: adminOnly, update: adminOnly },
-  hooks: { afterChange: [revalidateSettings] },
+  hooks: { afterChange: [recomputeUsdPrices, revalidateSettings] },
+  endpoints: [{ path: "/source-summary", method: "get", handler: sourceSummaryEndpoint }],
   fields: [
     {
       name: "properties_source",

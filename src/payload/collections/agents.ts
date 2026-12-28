@@ -18,7 +18,7 @@ export const Agents: CollectionConfig = {
     { name: "name", type: "text", label: "Ім’я", required: true },
     { name: "phones", type: "text", hasMany: true, label: "Телефони" },
     { name: "email", type: "email", label: "Пошта" },
-    { name: "photo_url", type: "text", label: "Фото (ключ у сховищі або посилання)" },
+    { name: "photo", type: "upload", relationTo: "agent-photos", label: "Фото" },
     { name: "is_active", type: "checkbox", label: "Працює зараз", required: true, defaultValue: true },
     sourceField({ admin: { position: "sidebar" } }),
     { name: "external_id", type: "text", label: "Номер у Plektan", admin: { position: "sidebar" } },

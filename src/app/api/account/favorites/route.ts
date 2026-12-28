@@ -11,7 +11,7 @@ const MAX_BODY_BYTES = 8 * 1024;
 const mergeSchema = z.object({ ids: z.array(z.uuid()).max(USER_FAVORITES_MAX) });
 
 /**
- * The signed-in visitor's saved ids, newest first: `{ ids: string[] }`. `ids: null` (demo driver only) means this
+ * The signed-in visitor's saved ids, newest first: `{ ids: string[] }`. `ids: null` (demo only) means this
  * process has no record of the list: the client answers with `POST` below, sending its own list.
  */
 export const GET = async (request: Request) => {

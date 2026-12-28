@@ -71,6 +71,7 @@ export interface Config {
     properties: Property;
     'property-photos': PropertyPhoto;
     agents: Agent;
+    'agent-photos': AgentPhoto;
     leads: Lead;
     'ai-conversations': AiConversation;
     'ai-messages': AiMessage;
@@ -91,6 +92,7 @@ export interface Config {
     properties: PropertiesSelect<false> | PropertiesSelect<true>;
     'property-photos': PropertyPhotosSelect<false> | PropertyPhotosSelect<true>;
     agents: AgentsSelect<false> | AgentsSelect<true>;
+    'agent-photos': AgentPhotosSelect<false> | AgentPhotosSelect<true>;
     leads: LeadsSelect<false> | LeadsSelect<true>;
     'ai-conversations': AiConversationsSelect<false> | AiConversationsSelect<true>;
     'ai-messages': AiMessagesSelect<false> | AiMessagesSelect<true>;
@@ -283,12 +285,33 @@ export interface Agent {
   name: string;
   phones?: string[] | null;
   email?: string | null;
-  photo_url?: string | null;
+  photo?: (string | null) | AgentPhoto;
   is_active: boolean;
   source: 'plektan' | 'admin';
   external_id?: string | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "agent-photos".
+ */
+export interface AgentPhoto {
+  id: string;
+  source_url?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -406,6 +429,9 @@ export interface AiUsage {
 export interface Post {
   id: string;
   title: string;
+  /**
+   * Латинські літери, цифри та дефіси. Порожнє поле — з заголовка. Після публікації не змінюється.
+   */
   slug: string;
   excerpt?: string | null;
   body?: string | null;
@@ -480,6 +506,9 @@ export interface PostCover {
 export interface Page {
   id: string;
   title: string;
+  /**
+   * home, about, contacts, privacy
+   */
   slug: string;
   body?: string | null;
   seo_title?: string | null;
@@ -594,6 +623,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'agents';
         value: string | Agent;
+      } | null)
+    | ({
+        relationTo: 'agent-photos';
+        value: string | AgentPhoto;
       } | null)
     | ({
         relationTo: 'leads';
@@ -783,12 +816,32 @@ export interface AgentsSelect<T extends boolean = true> {
   name?: T;
   phones?: T;
   email?: T;
-  photo_url?: T;
+  photo?: T;
   is_active?: T;
   source?: T;
   external_id?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "agent-photos_select".
+ */
+export interface AgentPhotosSelect<T extends boolean = true> {
+  source_url?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

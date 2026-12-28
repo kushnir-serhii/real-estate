@@ -1,8 +1,10 @@
 import type { CollectionConfig } from "payload";
 
 import { BLOG_CATEGORIES, BLOG_RELATED_MAX } from "../../constants/blog";
+import { POST_LIMITS, POST_SLUG_PATTERN } from "../../lib/db/post-values";
 import { adminOnly, staffOnly, staffOr } from "../access";
-import { linkOwnedMedia } from "../hooks/property-hooks";
+import { dropRemovedMedia, linkOwnedMedia } from "../hooks/property-hooks";
+import { applyStaffPostRules } from "../hooks/staff-post";
 
 const STATUS_OPTIONS = [
   { value: "draft", label: "Чернетка" },
@@ -19,7 +21,9 @@ export const Posts: CollectionConfig = {
     update: staffOnly,
     delete: adminOnly,
   },
+  disableDuplicate: true,
   hooks: {
+    beforeValidate: [applyStaffPostRules],
     // Set on the first publish and kept afterwards.
     beforeChange: [
       ({ data, originalDoc }) => {
@@ -29,7 +33,8 @@ export const Posts: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, req }) => {
+      async ({ doc, previousDoc, req }) => {
+        await dropRemovedMedia({ collection: "post-covers", field: "post", ownerId: doc.id, media: doc.cover ?? [], previous: previousDoc?.cover ?? [], req });
         await linkOwnedMedia({ collection: "post-covers", field: "post", ownerId: doc.id, media: doc.cover ?? [], req });
         return doc;
       },
@@ -41,21 +46,29 @@ export const Posts: CollectionConfig = {
     ],
   },
   fields: [
-    { name: "title", type: "text", label: "Заголовок", required: true, maxLength: 160 },
+    { name: "title", type: "text", label: "Заголовок", required: true, maxLength: POST_LIMITS.title },
     {
       name: "slug",
       type: "text",
       label: "Адреса статті",
       required: true,
       unique: true,
-      maxLength: 80,
+      maxLength: POST_LIMITS.slug,
+      // Stable once published: it is in the search index.
       access: { update: ({ doc }) => !doc?.published_at },
+      admin: { description: "Латинські літери, цифри та дефіси. Порожнє поле — з заголовка. Після публікації не змінюється." },
+      // Empty passes: the server builds it from the title.
+      validate: (value: unknown) => {
+        if (value === undefined || value === null || value === "") return true;
+        if (typeof value !== "string" || !POST_SLUG_PATTERN.test(value)) return "Лише латинські літери, цифри та дефіси";
+        return value.length <= POST_LIMITS.slug || `Не більше ${POST_LIMITS.slug} символів`;
+      },
     },
-    { name: "excerpt", type: "textarea", label: "Короткий опис", maxLength: 300, defaultValue: "" },
-    { name: "body", type: "textarea", label: "Текст (Markdown)", maxLength: 100_000, defaultValue: "" },
+    { name: "excerpt", type: "textarea", label: "Короткий опис", maxLength: POST_LIMITS.excerpt, defaultValue: "" },
+    { name: "body", type: "textarea", label: "Текст (Markdown)", maxLength: POST_LIMITS.body, defaultValue: "" },
     { name: "cover", type: "upload", relationTo: "post-covers", label: "Обкладинка" },
-    { name: "cover_alt", type: "text", label: "Опис обкладинки", maxLength: 200 },
-    { name: "tags", type: "text", hasMany: true, label: "Теги", maxRows: 10, maxLength: 30 },
+    { name: "cover_alt", type: "text", label: "Опис обкладинки", maxLength: POST_LIMITS.coverAlt },
+    { name: "tags", type: "text", hasMany: true, label: "Теги", maxRows: POST_LIMITS.tags, maxLength: POST_LIMITS.tag },
     {
       name: "related_properties",
       type: "relationship",
@@ -68,8 +81,8 @@ export const Posts: CollectionConfig = {
       type: "collapsible",
       label: "Для пошукових систем",
       fields: [
-        { name: "seo_title", type: "text", label: "Заголовок", maxLength: 120 },
-        { name: "seo_description", type: "textarea", label: "Опис", maxLength: 320 },
+        { name: "seo_title", type: "text", label: "Заголовок", maxLength: POST_LIMITS.seoTitle },
+        { name: "seo_description", type: "textarea", label: "Опис", maxLength: POST_LIMITS.seoDescription },
         { name: "noindex", type: "checkbox", label: "Не показувати в пошуку", required: true, defaultValue: false },
       ],
     },
@@ -79,7 +92,8 @@ export const Posts: CollectionConfig = {
       type: "date",
       label: "Опубліковано",
       index: true,
-      admin: { position: "sidebar", date: { pickerAppearance: "dayAndTime" } },
+      access: { create: () => false, update: () => false },
+      admin: { position: "sidebar", readOnly: true, date: { pickerAppearance: "dayAndTime" } },
     },
     {
       name: "category",

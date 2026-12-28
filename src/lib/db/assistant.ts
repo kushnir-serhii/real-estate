@@ -2,19 +2,16 @@ import "server-only";
 
 import { z } from "zod";
 
-import { loadByDriver } from "@/lib/data-driver";
-import type { Database } from "@/lib/supabase/database.types";
 
 import type { AssistantDriver } from "./driver-types";
+import type { AiConversationRow, AiMessageRow, Json } from "./rows";
 import { isPropertyPublished as isLeadPropertyPublished } from "./leads";
 
-type Tables = Database["public"]["Tables"];
-
-export type AiConversation = Tables["ai_conversations"]["Row"];
-export type AiMessage = Tables["ai_messages"]["Row"];
+export type AiConversation = AiConversationRow;
+export type AiMessage = AiMessageRow;
 export type AiMessageRole = AiMessage["role"];
 
-export type NewAiMessage = Pick<Tables["ai_messages"]["Insert"], "role" | "content" | "data" | "client_message_id">;
+export type NewAiMessage = Pick<AiMessageRow, "role"> & Partial<Pick<AiMessageRow, "content" | "data" | "client_message_id">>;
 export type NewAiConversation = {
   pageUrl?: string | null;
   propertyId?: string | null;
@@ -28,15 +25,11 @@ export type AiUsageDelta = { inputTokens: number; outputTokens: number; costUsd:
 export type AiHistoryMessage = Pick<AiMessage, "id" | "role" | "content" | "data" | "created_at">;
 
 /** What `ai_conversations.proposal` holds (jsonb). */
-export type StoredProposalJson = NonNullable<Tables["ai_conversations"]["Update"]["proposal"]>;
+export type StoredProposalJson = NonNullable<Json>;
 
-/** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
-const loadDriver = (): Promise<AssistantDriver> =>
-  loadByDriver<AssistantDriver>({
-    demo: async () => (await import("@/lib/demo/db/assistant")).demoAssistantDriver,
-    supabase: async () => (await import("@/lib/db/supabase/assistant")).supabaseAssistantDriver,
-    payload: async () => (await import("@/lib/db/payload/assistant")).payloadAssistantDriver,
-  });
+/** Loaded on demand, so importing this module doesn't start the CMS. */
+const loadDriver = async (): Promise<AssistantDriver> =>
+  (await import("./payload/assistant")).payloadAssistantDriver;
 
 export const createConversation = async (input: NewAiConversation): Promise<AiConversation> =>
   (await loadDriver()).createConversation(input);
@@ -67,7 +60,7 @@ export const countUserMessagesByIp = async (ipHash: string, sinceIso: string): P
 /** Spend of a month (`month` = first day, `YYYY-MM-01`); 0 when nothing is recorded. */
 export const getMonthCostUsd = async (month: string): Promise<number> => (await loadDriver()).fetchMonthCostUsd(month);
 
-/** Atomic add to the month's counter (SQL function, service role only). */
+/** Atomic add to the month's counter (server code only). */
 export const addMonthlyUsage = async (month: string, usage: AiUsageDelta): Promise<void> =>
   (await loadDriver()).addMonthlyUsage(month, usage);
 
@@ -163,8 +156,7 @@ export const toTranscript = (rows: readonly Pick<AiHistoryMessage, "role" | "con
 };
 
 /**
- * The chat behind a lead (service role). Call it only after the page has loaded the lead through the
- * admin's session (RLS), as the lead detail page does. No conversation (cleaned up after 30 days) → `deleted`.
+ * The chat behind a lead. Call it only for a signed-in staff user (it bypasses access rules). No conversation (cleaned up after 30 days) → `deleted`.
  */
 export const getLeadTranscript = async (leadId: string): Promise<LeadTranscript> => {
   const conversationId = await (await loadDriver()).findLeadConversationId(leadId);

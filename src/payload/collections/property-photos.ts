@@ -1,10 +1,11 @@
 import type { Access, CollectionConfig, Where } from "payload";
 
 import { SOLD_PAGE_MS } from "../../lib/db/property-query";
-import { isStaffUser, staffField, staffOnly } from "../access";
-import { imageUpload, requireFile } from "./image-upload";
+import { isStaffUser, staffField } from "../access";
+import { staffInAdminMode } from "../source-mode";
+import { imageUpload, nameUploadByToken, requireFile } from "./image-upload";
 
-/** Photos of published properties and, for the «sold» page, of ones hidden less than 7 days ago (as RLS had it). */
+/** Photos of published properties and, for the «sold» page, of ones hidden less than 7 days ago. */
 const staffOrVisible: Access = ({ req }) => {
   if (isStaffUser(req.user)) return true;
   const sold: Where = {
@@ -22,13 +23,13 @@ export const PropertyPhotos: CollectionConfig = {
   labels: { singular: "Фото об’єкта", plural: "Фото об’єктів" },
   admin: { group: "Нерухомість", defaultColumns: ["filename", "property", "alt"] },
   access: {
-    create: staffOnly,
+    create: staffInAdminMode,
     read: staffOrVisible,
-    update: staffOnly,
-    delete: staffOnly,
+    update: staffInAdminMode,
+    delete: staffInAdminMode,
   },
   upload: imageUpload("property-photos"),
-  hooks: { beforeValidate: [requireFile] },
+  hooks: { beforeOperation: [nameUploadByToken], beforeValidate: [requireFile] },
   fields: [
     { name: "alt", type: "text", label: "Опис фото" },
     {

@@ -1,17 +1,14 @@
 export type SyncGuardInput = {
-  demo: boolean;
   apiKey: string | undefined;
   fixtures: boolean;
 };
 
 export type SyncGuardDecision =
-  | { action: "demo" }
   | { action: "run" }
   | { action: "stop"; code: 1 | 2; message: string };
 
 /** Decides whether `pnpm sync` may call runSync, so fixtures never land in a real database by accident. */
-export const decideSync = ({ demo, apiKey, fixtures }: SyncGuardInput): SyncGuardDecision => {
-  if (demo) return { action: "demo" };
+export const decideSync = ({ apiKey, fixtures }: SyncGuardInput): SyncGuardDecision => {
   const hasKey = (apiKey ?? "").trim() !== "";
   if (hasKey && fixtures) {
     return {

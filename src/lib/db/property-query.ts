@@ -1,14 +1,14 @@
 import { z } from "zod";
-import type { Database } from "@/lib/supabase/database.types";
 import { DEALS, PROP_KINDS, PROPERTY_TYPES } from "./property-values";
+import type { AgentRow, PropertyPhotoRow, PropertyRow } from "./rows";
 
-/** Public property query: filters, result types and constants shared by the facade and both data drivers. */
+/** Public property query: filters, result types and constants shared by the facade and the CMS reads. */
 
 export const PAGE_SIZE = 12;
 
 /**
  * How long a hidden property stays reachable at its URL as a «sold» page (product decision, spec 005).
- * Mirrors the interval in the RLS policies of migration property_hidden_at.
+ * The photo access rules of the CMS use the same window.
  */
 export const SOLD_PAGE_DAYS = 7;
 export const SOLD_PAGE_MS = SOLD_PAGE_DAYS * 24 * 60 * 60 * 1000;
@@ -54,16 +54,9 @@ export const propertyFiltersSchema = z.object({
 export type PropertyFilters = z.infer<typeof propertyFiltersSchema>;
 export type PropertyFiltersInput = z.input<typeof propertyFiltersSchema>;
 
-type Tables = Database["public"]["Tables"];
-export type PropertyPhoto = Pick<
-  Tables["property_photos"]["Row"],
-  "id" | "position" | "r2_key" | "width" | "height" | "sizes"
->;
-export type PropertyAgent = Pick<
-  Tables["agents"]["Row"],
-  "id" | "name" | "phones" | "email" | "photo_url"
->;
-export type PublishedProperty = Omit<Tables["properties"]["Row"], "raw" | "house" | "agent_id"> & {
+export type PropertyPhoto = Pick<PropertyPhotoRow, "id" | "position" | "r2_key" | "width" | "height" | "sizes">;
+export type PropertyAgent = Pick<AgentRow, "id" | "name" | "phones" | "email" | "photo_url">;
+export type PublishedProperty = Omit<PropertyRow, "raw" | "house" | "agent_id"> & {
   property_photos: PropertyPhoto[];
   agent: PropertyAgent | null;
 };

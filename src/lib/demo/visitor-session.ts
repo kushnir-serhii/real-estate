@@ -1,16 +1,15 @@
 import { signToken, verifyToken } from "./signed-token";
 
 /**
- * Demo visitor session (spec 019): a signed `httpOnly` cookie like the demo admin's, but a different cookie and a
- * different signing purpose, so the two never verify as each other. The payload carries the visitor's id, email and
+ * Demo visitor session (spec 019): a signed `httpOnly` cookie, separate from the Payload admin's. The payload carries the visitor's id, email and
  * name (signed, so trusted) and the session version: «sign out everywhere» bumps the version in the store, which
- * invalidates the cookies of other browsers (`visitors.ts`). No `server-only` import: `proxy.ts` uses it too.
+ * invalidates the cookies of other browsers (`customers` in the CMS). No `server-only` import: `proxy.ts` uses it too.
  */
 
 export const DEMO_VISITOR_COOKIE_NAME = "demo_visitor_session";
 export const DEMO_VISITOR_MAX_AGE_S = 7 * 24 * 60 * 60;
 
-/** The demo Google account behind the stub consent page. The uuid matches the seeded `auth.users` row. */
+/** The demo Google account behind the stub consent page. The uuid matches the seeded customer. */
 export const DEMO_VISITOR = {
   userId: "00000000-0000-4000-8000-0000000000c1",
   email: "visitor@example.com",

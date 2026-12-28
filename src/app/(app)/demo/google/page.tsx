@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { buttonVariants } from "@/components/ui/button";
 import { isAccountsEnabled } from "@/lib/auth/accounts";
-import { DEMO_GOOGLE_CODE } from "@/lib/auth/drivers/demo";
+import { DEMO_GOOGLE_CODE } from "@/lib/auth/drivers/stub-google";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { isDemoMode } from "@/lib/data-driver";
 import { DEMO_VISITOR } from "@/lib/demo/visitor-session";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 type DemoGooglePageProps = { searchParams: Promise<{ next?: string | string[]; state?: string | string[] }> };
 
 /**
- * The stand-in for Google's account picker on the demo driver (spec 019): 404 anywhere else. Two plain `<a>` links
+ * The stand-in for Google's account picker in the demo (spec 019): 404 anywhere else. Two plain `<a>` links
  * back to `/auth/callback`: a full page load like the real Google round-trip, and it works with JS off. The `state` nonce comes from the sign-in action (it is also in a cookie
  * the callback compares), the page only forwards it.
  */

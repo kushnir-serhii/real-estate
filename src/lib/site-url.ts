@@ -12,8 +12,8 @@ const parse = (value: string): URL | null => {
 
 /**
  * The site's public origin (canonical URLs, metadataBase, sitemap). Falls back to localhost for local work.
- * A production build without a valid `NEXT_PUBLIC_SITE_URL` fails on the `supabase` driver (set `SEO_ALLOW_LOCALHOST=1`
- * for local builds); on the `demo` driver it falls back to the project's Vercel domain when deployed there
+ * A production build without a valid `NEXT_PUBLIC_SITE_URL` fails on Postgres (set `SEO_ALLOW_LOCALHOST=1`
+ * for local builds); on the SQLite demo it falls back to the project's Vercel domain when deployed there
  * (`VERCEL_PROJECT_PRODUCTION_URL`, set by Vercel, server only), else to localhost (the build guard warns once).
  */
 export const getSiteUrl = (env: Record<string, string | undefined> = process.env): string => {

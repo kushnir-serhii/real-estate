@@ -1,7 +1,7 @@
 import type { CollectionConfig } from "payload";
 
 import { staffOnly, staffOr } from "../access";
-import { imageUpload, requireFile } from "./image-upload";
+import { imageUpload, nameUploadByToken, requireFile } from "./image-upload";
 
 /** Blog cover files. The description of a cover is on the post (`posts.cover_alt`). */
 export const PostCovers: CollectionConfig = {
@@ -15,7 +15,7 @@ export const PostCovers: CollectionConfig = {
     delete: staffOnly,
   },
   upload: imageUpload("post-covers"),
-  hooks: { beforeValidate: [requireFile] },
+  hooks: { beforeOperation: [nameUploadByToken], beforeValidate: [requireFile] },
   fields: [
     {
       name: "post",

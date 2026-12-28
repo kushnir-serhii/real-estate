@@ -33,6 +33,9 @@ const expire = async (tags: readonly string[]): Promise<void> => {
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
 };
 
+export const expireUnlessSkipped = (context: RequestContext, tags: readonly string[]): Promise<void> =>
+  run(context, () => expire(tags));
+
 type Doc = { id: string; slug?: string | null };
 
 /** `after` gets every version of the document involved (the old and the new slug). */
@@ -77,6 +80,7 @@ const REVALIDATION: Record<string, CollectionConfig["hooks"]> = {
   "post-covers": hooks(() => expire([CACHE_TAGS.posts])),
   pages: pageHooks,
   // Agents show on property cards and as post authors.
+  "agent-photos": hooks(() => expire([CACHE_TAGS.agents, CACHE_TAGS.properties, CACHE_TAGS.posts])),
   agents: hooks(() => expire([CACHE_TAGS.agents, CACHE_TAGS.properties, CACHE_TAGS.posts])),
 };
 

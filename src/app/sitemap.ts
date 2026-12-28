@@ -9,13 +9,11 @@ import type { SitemapPost } from "@/lib/db/posts";
 import { getSitemapProperties } from "@/lib/db/properties";
 import type { SitemapProperty } from "@/lib/db/properties";
 import { getSiteUrl } from "@/lib/site-url";
-import { hasPublicData } from "@/lib/data-driver";
 
 // Refreshed by the `properties` / `posts` / `pages` cache tags; also at most hourly.
 export const revalidate = 3600;
 
 const loadProperties = async (): Promise<SitemapProperty[]> => {
-  if (!hasPublicData()) return [];
   try {
     return await getSitemapProperties();
   } catch (error) {
@@ -26,7 +24,6 @@ const loadProperties = async (): Promise<SitemapProperty[]> => {
 };
 
 const loadPosts = async (): Promise<SitemapPost[]> => {
-  if (!hasPublicData()) return [];
   try {
     return await getSitemapPosts();
   } catch (error) {

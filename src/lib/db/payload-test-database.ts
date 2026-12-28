@@ -18,7 +18,6 @@ export const PAYLOAD_SUITE = `payload (${usesPostgres ? "postgres" : "sqlite"})`
 export const openContractDatabase = async (): Promise<{ payload: Payload; close: () => Promise<void> }> => {
   if (usesPostgres && !process.env.DATABASE_URL) throw new Error("PAYLOAD_CONTRACT_DB=postgres needs DATABASE_URL");
   const dir = mkdtempSync(path.join(tmpdir(), "cms-contract-"));
-  vi.stubEnv("DATA_DRIVER", "payload");
   if (!usesPostgres) {
     vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("PAYLOAD_SECRET", "test-secret");

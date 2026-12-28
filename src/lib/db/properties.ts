@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getCacheScope, loadByDriver } from "@/lib/data-driver";
+import { getCacheScope } from "@/lib/data-driver";
 import { CACHE_TAGS, propertyTag } from "./cache-tags";
 import type { PropertiesDriver } from "./driver-types";
 import { buildPriceHistogram } from "./property-histogram";
@@ -20,13 +20,9 @@ import type {
 // Filters, result types and constants live in `property-query.ts`; this facade keeps every import path stable.
 export * from "./property-query";
 
-/** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
-const loadDriver = (): Promise<PropertiesDriver> =>
-  loadByDriver<PropertiesDriver>({
-    demo: async () => (await import("@/lib/demo/db/properties")).demoPropertiesDriver,
-    supabase: async () => (await import("@/lib/db/supabase/properties")).supabasePropertiesDriver,
-    payload: async () => (await import("@/lib/db/payload/properties")).payloadPropertiesDriver,
-  });
+/** Loaded on demand, so importing this module doesn't start the CMS. */
+const loadDriver = async (): Promise<PropertiesDriver> =>
+  (await import("./payload/properties")).payloadPropertiesDriver;
 
 // The cache scope (driver, plus a per-process epoch on demo) is part of every cache key: a cache written by one driver, or by an earlier demo process, is never read.
 

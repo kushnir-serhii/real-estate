@@ -33,14 +33,11 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# supabase local
-supabase/.temp/
-supabase/.branches/
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
-# local R2 fixture output (sync without R2 keys)
+# files the removed R2 fixture mode left in older checkouts
 public/r2-local/
 .neon

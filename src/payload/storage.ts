@@ -28,7 +28,7 @@ export const readR2Config = (env: Env = process.env): R2Config | null => {
 
 /**
  * `alwaysInsertFields` keeps the columns (`prefix`, …) the same with and without R2, so one Postgres migration fits
- * both. The prefixes are today's key layout (`properties/<id>/…`, `posts/<id>/…`).
+ * both. The prefixes are today's key layout (`properties/<id>/…`, `posts/<id>/…`, `agents/…`).
  */
 export const getStoragePlugin = (r2: R2Config | null = readR2Config()) =>
   s3Storage({
@@ -45,5 +45,9 @@ export const getStoragePlugin = (r2: R2Config | null = readR2Config()) =>
           responseChecksumValidation: "WHEN_REQUIRED",
         }
       : {},
-    collections: { "property-photos": { prefix: "properties" }, "post-covers": { prefix: "posts" } },
+    collections: {
+      "property-photos": { prefix: "properties" },
+      "post-covers": { prefix: "posts" },
+      "agent-photos": { prefix: "agents" },
+    },
   });

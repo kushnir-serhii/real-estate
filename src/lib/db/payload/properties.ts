@@ -1,6 +1,6 @@
 import "server-only";
 import type { Where } from "payload";
-import type { Agent, Property, PropertyPhoto as PhotoDoc } from "@/payload-types";
+import type { Agent, AgentPhoto, Property, PropertyPhoto as PhotoDoc } from "@/payload-types";
 import type { PropertiesDriver } from "../driver-types";
 import { PAGE_SIZE, SIMILAR_LIMIT, SIMILAR_PRICE_RANGE, SITEMAP_MAX_PROPERTIES, SOLD_PAGE_MS } from "../property-query";
 import type {
@@ -17,11 +17,11 @@ import { mediaKey } from "./media-key";
 
 /**
  * Public reads run with the access rules of an anonymous request (`overrideAccess: false`, no user), so the CMS is
- * the guard. Two things the old RLS showed that those rules don't, done here explicitly: the agent of a property (a
+ * the guard. Two things the site shows that those rules don't, done here explicitly: the agent of a property (a
  * staff-only field, only the active agent's public columns leave) and the «sold» window of a hidden property.
  */
 
-/** Everything the public had a column grant for: never `raw`, `house` or `agent`. */
+/** The columns the public may see: never `raw`, `house` or `agent`. */
 const PUBLIC_SELECT = {
   source: true,
   external_id: true,
@@ -150,8 +150,9 @@ const fetchAgents = async (propertyIds: string[]): Promise<Map<string, PropertyA
   const agents = await cms.find({
     collection: "agents",
     where: { id: { in: agentIds } },
-    select: { name: true, phones: true, email: true, photo_url: true },
-    depth: 0,
+    select: { name: true, phones: true, email: true, photo: true },
+    populate: { "agent-photos": { prefix: true, filename: true, url: true } },
+    depth: 1,
     pagination: false,
     overrideAccess: false,
   });
@@ -164,13 +165,17 @@ const fetchAgents = async (propertyIds: string[]): Promise<Map<string, PropertyA
   );
 };
 
-export const toPropertyAgent = (agent: Pick<Agent, "id" | "name" | "phones" | "email" | "photo_url">): PropertyAgent => ({
-  id: agent.id,
-  name: agent.name,
-  phones: agent.phones ?? [],
-  email: agent.email ?? null,
-  photo_url: agent.photo_url ?? null,
-});
+export const toPropertyAgent = (agent: Pick<Agent, "id" | "name" | "phones" | "email" | "photo">): PropertyAgent => {
+  // Populated with `depth` and `populate`; an id alone means no photo.
+  const photo = populated<AgentPhoto>(agent.photo);
+  return {
+    id: agent.id,
+    name: agent.name,
+    phones: agent.phones ?? [],
+    email: agent.email ?? null,
+    photo_url: photo ? mediaKey(photo, photo.prefix) : null,
+  };
+};
 
 /** The rows matching `where` with photos and agent. `overrideAccess` only for the sold window. */
 const fetchRows = async (where: Where, overrideAccess: boolean): Promise<PublishedProperty[]> => {
