@@ -210,7 +210,7 @@
    Gutters 16 / 24 / 32px; full-bleed children cancel them with the same steps (-mx-4 sm:-mx-6 lg:-mx-8).
    Reading pages (about, privacy, blog article) keep their own narrow max-w-3xl column. */
 @utility site-container {
-  @apply mx-auto w-full max-w-(--container-site) px-4 sm:px-6 lg:px-8;
+  @apply mx-auto w-full max-w-site px-4 sm:px-6 lg:px-8;
 }
 
 /* Logo lockup (src/components/layout/logo.tsx): shield, 1px rule and the two-line wordmark, all scaled
