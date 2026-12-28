@@ -6,10 +6,22 @@ import { buildConfig } from "payload";
 import sharp from "sharp";
 
 import { DEMO_ADMIN } from "./lib/demo/session";
+import { Agents } from "./payload/collections/agents";
+import { AiConversations, AiMessages, AiUsage } from "./payload/collections/assistant";
+import { Customers } from "./payload/collections/customers";
+import { Favorites } from "./payload/collections/favorites";
+import { Leads } from "./payload/collections/leads";
+import { Pages } from "./payload/collections/pages";
+import { PostCovers } from "./payload/collections/post-covers";
+import { Posts } from "./payload/collections/posts";
+import { Properties } from "./payload/collections/properties";
+import { PropertyPhotos } from "./payload/collections/property-photos";
 import { Users } from "./payload/collections/users";
 import { getDatabaseAdapter } from "./payload/database";
 import { getDatabaseUrl, getPayloadSecret } from "./payload/env";
+import { Settings } from "./payload/globals/settings";
 import { DEMO_ADMIN_PASSWORD, initDemoDatabase } from "./payload/init-demo";
+import { getStoragePlugin } from "./payload/storage";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const databaseUrl = getDatabaseUrl();
@@ -18,7 +30,24 @@ const isDemoDatabase = databaseUrl === null;
 export default buildConfig({
   secret: getPayloadSecret(),
   db: getDatabaseAdapter(databaseUrl),
-  collections: [Users],
+  // The order is the order of the admin sidebar.
+  collections: [
+    Properties,
+    PropertyPhotos,
+    Agents,
+    Leads,
+    AiConversations,
+    AiMessages,
+    AiUsage,
+    Posts,
+    PostCovers,
+    Pages,
+    Users,
+    Customers,
+    Favorites,
+  ],
+  globals: [Settings],
+  plugins: [getStoragePlugin()],
   // `/admin` is still the own admin, and `/api/*` its routes and the site's: Payload keeps to its own prefixes.
   routes: { admin: "/cms", api: "/api/cms" },
   admin: {

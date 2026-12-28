@@ -53,13 +53,13 @@ Why (stack review, 2026-11-16):
   - [x] `pnpm install && pnpm dev` works with no env, Docker or network; `/cms` opens with a seeded demo admin.
   - [x] typecheck, lint, test and build green.
 
-### [ ] 2. Collections and seed
+### [x] 2. Collections and seed
 - **Build:** properties, media (→ R2, local files in demo), agents, leads, pages + SEO, settings, posts, `customers` (+ their saved properties); access rules; the demo seed loads into Payload.
 - **Agent:** backend · **Model:** sonnet
 - **Accept:**
-  - [ ] every field the site reads today exists in a collection; seed loads with no errors.
-  - [ ] anonymous Local/REST access returns only published properties and posts; leads need an admin.
-  - [ ] a `customers` user can't open `/admin` and sees only their own saved properties.
+  - [x] every field the site reads today exists in a collection; seed loads with no errors.
+  - [x] anonymous Local/REST access returns only published properties and posts; leads need an admin.
+  - [x] a `customers` user can't open `/admin` and sees only their own saved properties.
 
 ### [ ] 3. Facades on the Local API
 - **Build:** a `payload` driver behind `src/lib/db/`; the existing driver contract tests run against it.
@@ -114,6 +114,8 @@ Why (stack review, 2026-11-16):
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
 
 ## Open questions
+- Not enforced in the CMS yet (slices 3–5): the «source of truth» mode, `price_usd` / `price_per_m2` on edit, recomputing prices when rates change, atomic AI usage counting, the `post-schemas.ts` limits; the 7-day sold window (anonymous reads are published only, the facade adds the window with `overrideAccess`).
+- Staff and customers share Payload's `payload-token` cookie: signing in as one replaces the other in the same browser (024).
 - Email adapter for Payload (password reset for staff, later visitor mail): none is set yet, so Payload warns at start and reset mails go nowhere. **Decided (2026-12-28):** Resend, built in spec 024 together with Google sign-in, after 022.
 - Slice 6: `drizzle-kit` (the SQLite schema push of the demo) may be missing from the Vercel server file trace; check `outputFileTracingIncludes` when the Vercel demo moves.
 - **Decided (2026-12-28):**
@@ -136,3 +138,4 @@ Why (stack review, 2026-11-16):
 | 2026-12-17 | — | Railway dropped, production is HostPro (023) | slice 6b deleted: replaced by spec 023; slice 7 keeps only the app side, the server and Cloudflare setup is 023 slice 3; the Railway backup scheme removed (backups are 023 slice 4) |
 | 2026-12-28 | — | approved, `ready` | answers recorded under «Open questions»: two user collections, Google sign-in moved to 024, demo on Payload + SQLite, Supabase removed completely, Neon project linked for development |
 | 2026-12-28 | 1 | done | Payload 3.97 at `/cms` (REST `/api/cms`, GraphQL off), SQLite demo (schema push on start, demo admin prefilled, one click) / Postgres + migrations when `DATABASE_URL` is set (initial migration applied to the Neon dev DB); `users` with roles `admin`/`realtor`; app moved under `src/app/(app)/` + `(payload)/` root layouts; OpenNext, wrangler and the R2 Worker binding removed already here (Payload can't run on Workers; CI builds and smokes `next start`); `"type": "module"`, `engines` Node ≥ 24.22, audit overrides `dompurify`, `@esbuild-kit/core-utils>esbuild`. First-load JS `/` +3.7 KB gz (Next error UI chunk of two root layouts) |
+| 2026-12-28 | 2 | done | collections `properties`, `property-photos` (WebP `w480/w960/w1600` on upload), `agents`, `leads`, `ai-conversations`, `ai-messages`, `ai-usage`, `posts`, `post-covers`, `pages`, `users`, `customers` (`access.admin` false, own `first-register` blocked), `favorites` (separate collection, unique pair, max 100), `settings` global; uuid ids; access mirrors RLS (private `raw`/`house`/`agent` staff-only); R2 via `@payloadcms/storage-s3` when `R2_*` is set, else local `.data/media`; seed loader (SQLite on start, `pnpm payload:seed` on Postgres, run on Neon dev); migration `20261228_132906_collections` (casts to uuid hand-fixed before first apply) |

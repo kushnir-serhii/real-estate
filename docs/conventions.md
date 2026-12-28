@@ -72,6 +72,8 @@ Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui 
 - `DATABASE_URL` set = Postgres, empty = SQLite in `.data/` (demo). Postgres changes only through migrations: `pnpm payload migrate:create <name>`, then `pnpm payload migrate`; a production server applies them on start. Never edit an applied one (dropping the unused `payload` / `req` arguments of a new file, for `noUnusedParameters`, is the one edit).
 - Every collection states its `access` with the helpers in `src/payload/access.ts`: Payload's default lets in any signed-in user of any auth collection.
 - Files the Payload CLI loads use relative imports and never import `server-only`.
+- Ids are uuid strings on both databases. Field names follow the old column names (`price_amount`), relations drop `_id`.
+- Demo data: `src/payload/seed.ts` loads the typed seed (idempotent); SQLite loads it on start, Postgres only with `pnpm payload:seed`. Files go to R2 when every `R2_*` value is set, else to `.data/media`.
 
 ## Integrations
 - One client per service in `src/lib/<service>/`, typed, with a timeout and a **fixture mode** when the key is empty (fixtures in `src/lib/<service>/fixtures/`).

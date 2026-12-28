@@ -2,6 +2,7 @@ import type { SQLiteAdapter } from "@payloadcms/db-sqlite";
 import type { Payload } from "payload";
 
 import { DEMO_ADMIN } from "../lib/demo/session";
+import { seedDemoData } from "./seed";
 
 /** Public on purpose: see `seedDemoAdmin`. */
 export const DEMO_ADMIN_PASSWORD = "demo-admin";
@@ -41,7 +42,7 @@ const seedDemoAdmin = async (payload: Payload): Promise<void> => {
   }
   await payload.create({
     collection: "users",
-    data: { email: DEMO_ADMIN.email, password: DEMO_ADMIN_PASSWORD, name: "Демо-адміністратор", role: "admin" },
+    data: { id: DEMO_ADMIN.userId, email: DEMO_ADMIN.email, password: DEMO_ADMIN_PASSWORD, name: "Демо-адміністратор", role: "admin" },
   });
 };
 
@@ -49,4 +50,5 @@ const seedDemoAdmin = async (payload: Payload): Promise<void> => {
 export const initDemoDatabase = async (payload: Payload): Promise<void> => {
   if (process.env.NODE_ENV === "production") await pushSqliteSchema(payload);
   await seedDemoAdmin(payload);
+  await seedDemoData(payload);
 };

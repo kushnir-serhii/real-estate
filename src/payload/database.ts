@@ -3,13 +3,17 @@ import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 
 import { migrations } from "../migrations";
+import { getDataDir } from "./storage";
 
-// Relative to the project root, where `next` and the Payload CLI run. Vercel: only /tmp is writable (per instance).
+// Relative to the project root, where `next` and the Payload CLI run.
 const sqliteUrl = (): string => {
-  if (process.env.VERCEL) return "file:/tmp/payload.db";
-  mkdirSync(".data", { recursive: true });
-  return "file:./.data/payload.db";
+  const dir = getDataDir().replaceAll("\\", "/");
+  mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true });
+  return `file:${dir}/cms-demo.db`;
 };
+
+// Ids are uuid strings, as in the old schema; the seed sets its own.
+const ids = { idType: "uuid", allowIDOnCreate: true } as const;
 
 /**
  * Postgres: the schema changes only through the committed migrations (`src/migrations/`). A production server applies
@@ -18,5 +22,5 @@ const sqliteUrl = (): string => {
  */
 export const getDatabaseAdapter = (databaseUrl: string | null) =>
   databaseUrl === null
-    ? sqliteAdapter({ client: { url: sqliteUrl() } })
-    : postgresAdapter({ pool: { connectionString: databaseUrl }, push: false, prodMigrations: migrations });
+    ? sqliteAdapter({ ...ids, client: { url: sqliteUrl() } })
+    : postgresAdapter({ ...ids, pool: { connectionString: databaseUrl }, push: false, prodMigrations: migrations });

@@ -64,10 +64,23 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    customers: CustomerAuthOperations;
   };
   blocks: {};
   collections: {
+    properties: Property;
+    'property-photos': PropertyPhoto;
+    agents: Agent;
+    leads: Lead;
+    'ai-conversations': AiConversation;
+    'ai-messages': AiMessage;
+    'ai-usage': AiUsage;
+    posts: Post;
+    'post-covers': PostCover;
+    pages: Page;
     users: User;
+    customers: Customer;
+    favorites: Favorite;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -75,23 +88,39 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    properties: PropertiesSelect<false> | PropertiesSelect<true>;
+    'property-photos': PropertyPhotosSelect<false> | PropertyPhotosSelect<true>;
+    agents: AgentsSelect<false> | AgentsSelect<true>;
+    leads: LeadsSelect<false> | LeadsSelect<true>;
+    'ai-conversations': AiConversationsSelect<false> | AiConversationsSelect<true>;
+    'ai-messages': AiMessagesSelect<false> | AiMessagesSelect<true>;
+    'ai-usage': AiUsageSelect<false> | AiUsageSelect<true>;
+    posts: PostsSelect<false> | PostsSelect<true>;
+    'post-covers': PostCoversSelect<false> | PostCoversSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    customers: CustomersSelect<false> | CustomersSelect<true>;
+    favorites: FavoritesSelect<false> | FavoritesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
   };
   db: {
-    defaultIDType: number;
+    defaultIDType: string;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    settings: Setting;
+  };
+  globalsSelect: {
+    settings: SettingsSelect<false> | SettingsSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User;
+  user: User | Customer;
   jobs: {
     tasks: unknown;
     workflows: unknown;
@@ -115,14 +144,359 @@ export interface UserAuthOperations {
     password: string;
   };
 }
+export interface CustomerAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "properties".
+ */
+export interface Property {
+  id: string;
+  title: string;
+  slug: string;
+  description?: string | null;
+  /**
+   * Перетягніть, щоб змінити порядок. Перше фото — головне.
+   */
+  photos?: (string | PropertyPhoto)[] | null;
+  deal: 'sell' | 'rent_long' | 'rent_day';
+  property_type: 'flat' | 'house' | 'commercial' | 'plot';
+  prop_kind?: string | null;
+  price_amount?: number | null;
+  currency?: ('UAH' | 'USD' | 'EUR') | null;
+  price_usd?: number | null;
+  price_per_m2?: number | null;
+  area_total?: number | null;
+  area_life?: number | null;
+  area_kitchen?: number | null;
+  area_lot?: number | null;
+  room_count?: number | null;
+  storey?: number | null;
+  storeys?: number | null;
+  repair?: string | null;
+  wall_material?: string | null;
+  housing_class?: string | null;
+  is_newbuilding: boolean;
+  locality?: string | null;
+  district?: string | null;
+  street?: string | null;
+  house?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  status: 'published' | 'hidden';
+  is_exclusive: boolean;
+  agent?: (string | null) | Agent;
+  published_at?: string | null;
+  hidden_at?: string | null;
+  source: 'plektan' | 'admin';
+  external_id?: string | null;
+  source_updated_at?: string | null;
+  synced_at?: string | null;
+  raw?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "property-photos".
+ */
+export interface PropertyPhoto {
+  id: string;
+  alt?: string | null;
+  /**
+   * Заповнюється, коли фото додають в об’єкт.
+   */
+  property?: (string | null) | Property;
+  source_url?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    w480?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    w960?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    w1600?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "agents".
+ */
+export interface Agent {
+  id: string;
+  name: string;
+  phones?: string[] | null;
+  email?: string | null;
+  photo_url?: string | null;
+  is_active: boolean;
+  source: 'plektan' | 'admin';
+  external_id?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leads".
+ */
+export interface Lead {
+  id: string;
+  kind: 'property_request' | 'general' | 'ai';
+  name: string;
+  phone: string;
+  email?: string | null;
+  message?: string | null;
+  property?: (string | null) | Property;
+  payload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  page_url?: string | null;
+  utm?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  consent_at: string;
+  client_request_id: string;
+  plektan_status: 'pending' | 'sent' | 'failed' | 'skipped';
+  plektan_attempts: number;
+  plektan_error?: string | null;
+  plektan_next_attempt_at?: string | null;
+  plektan_alerted_at?: string | null;
+  plektan_item_id?: string | null;
+  telegram_status: 'pending' | 'sent' | 'failed' | 'skipped';
+  telegram_attempts: number;
+  telegram_error?: string | null;
+  telegram_next_attempt_at?: string | null;
+  telegram_alerted_at?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-conversations".
+ */
+export interface AiConversation {
+  id: string;
+  page_url?: string | null;
+  property?: (string | null) | Property;
+  lead?: (string | null) | Lead;
+  proposal?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  message_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  ip_hash?: string | null;
+  turnstile_ok: boolean;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-messages".
+ */
+export interface AiMessage {
+  id: string;
+  conversation: string | AiConversation;
+  role: 'user' | 'assistant' | 'tool';
+  content?: string | null;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  client_message_id?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-usage".
+ */
+export interface AiUsage {
+  id: string;
+  month: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  body?: string | null;
+  cover?: (string | null) | PostCover;
+  cover_alt?: string | null;
+  tags?: string[] | null;
+  related_properties?: (string | Property)[] | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  noindex: boolean;
+  status: 'draft' | 'published';
+  published_at?: string | null;
+  category: 'buyers' | 'sellers' | 'rent' | 'market' | 'tips';
+  author?: (string | null) | Agent;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-covers".
+ */
+export interface PostCover {
+  id: string;
+  /**
+   * Заповнюється, коли обкладинку додають у статтю.
+   */
+  post?: (string | null) | Post;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    w480?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    w960?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    w1600?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: string;
+  title: string;
+  slug: string;
+  body?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  noindex: boolean;
+  is_draft: boolean;
+  updatedAt: string;
+  createdAt: string;
+}
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
-  id: number;
+  id: string;
   name?: string | null;
-  role: 'admin' | 'realtor';
+  role?: ('admin' | 'realtor') | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -145,10 +519,52 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers".
+ */
+export interface Customer {
+  id: string;
+  name?: string | null;
+  /**
+   * Зростає, коли відвідувач виходить на всіх пристроях.
+   */
+  session_version: number;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'customers';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "favorites".
+ */
+export interface Favorite {
+  id: string;
+  customer: string | Customer;
+  property: string | Property;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: number;
+  id: string;
   key: string;
   data:
     | {
@@ -165,16 +581,54 @@ export interface PayloadKv {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: number;
-  document?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
+  id: string;
+  document?:
+    | ({
+        relationTo: 'properties';
+        value: string | Property;
+      } | null)
+    | ({
+        relationTo: 'property-photos';
+        value: string | PropertyPhoto;
+      } | null)
+    | ({
+        relationTo: 'agents';
+        value: string | Agent;
+      } | null)
+    | ({
+        relationTo: 'leads';
+        value: string | Lead;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: string | Post;
+      } | null)
+    | ({
+        relationTo: 'post-covers';
+        value: string | PostCover;
+      } | null)
+    | ({
+        relationTo: 'pages';
+        value: string | Page;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null)
+    | ({
+        relationTo: 'customers';
+        value: string | Customer;
+      } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: string | User;
+      }
+    | {
+        relationTo: 'customers';
+        value: string | Customer;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -183,11 +637,16 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  id: string;
+  user:
+    | {
+        relationTo: 'users';
+        value: string | User;
+      }
+    | {
+        relationTo: 'customers';
+        value: string | Customer;
+      };
   key?: string | null;
   value?:
     | {
@@ -206,11 +665,295 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: number;
+  id: string;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "properties_select".
+ */
+export interface PropertiesSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  description?: T;
+  photos?: T;
+  deal?: T;
+  property_type?: T;
+  prop_kind?: T;
+  price_amount?: T;
+  currency?: T;
+  price_usd?: T;
+  price_per_m2?: T;
+  area_total?: T;
+  area_life?: T;
+  area_kitchen?: T;
+  area_lot?: T;
+  room_count?: T;
+  storey?: T;
+  storeys?: T;
+  repair?: T;
+  wall_material?: T;
+  housing_class?: T;
+  is_newbuilding?: T;
+  locality?: T;
+  district?: T;
+  street?: T;
+  house?: T;
+  lat?: T;
+  lng?: T;
+  seo_title?: T;
+  seo_description?: T;
+  status?: T;
+  is_exclusive?: T;
+  agent?: T;
+  published_at?: T;
+  hidden_at?: T;
+  source?: T;
+  external_id?: T;
+  source_updated_at?: T;
+  synced_at?: T;
+  raw?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "property-photos_select".
+ */
+export interface PropertyPhotosSelect<T extends boolean = true> {
+  alt?: T;
+  property?: T;
+  source_url?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+  sizes?:
+    | T
+    | {
+        w480?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        w960?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        w1600?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "agents_select".
+ */
+export interface AgentsSelect<T extends boolean = true> {
+  name?: T;
+  phones?: T;
+  email?: T;
+  photo_url?: T;
+  is_active?: T;
+  source?: T;
+  external_id?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leads_select".
+ */
+export interface LeadsSelect<T extends boolean = true> {
+  kind?: T;
+  name?: T;
+  phone?: T;
+  email?: T;
+  message?: T;
+  property?: T;
+  payload?: T;
+  page_url?: T;
+  utm?: T;
+  consent_at?: T;
+  client_request_id?: T;
+  plektan_status?: T;
+  plektan_attempts?: T;
+  plektan_error?: T;
+  plektan_next_attempt_at?: T;
+  plektan_alerted_at?: T;
+  plektan_item_id?: T;
+  telegram_status?: T;
+  telegram_attempts?: T;
+  telegram_error?: T;
+  telegram_next_attempt_at?: T;
+  telegram_alerted_at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-conversations_select".
+ */
+export interface AiConversationsSelect<T extends boolean = true> {
+  page_url?: T;
+  property?: T;
+  lead?: T;
+  proposal?: T;
+  message_count?: T;
+  input_tokens?: T;
+  output_tokens?: T;
+  cost_usd?: T;
+  ip_hash?: T;
+  turnstile_ok?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-messages_select".
+ */
+export interface AiMessagesSelect<T extends boolean = true> {
+  conversation?: T;
+  role?: T;
+  content?: T;
+  data?: T;
+  client_message_id?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-usage_select".
+ */
+export interface AiUsageSelect<T extends boolean = true> {
+  month?: T;
+  input_tokens?: T;
+  output_tokens?: T;
+  cost_usd?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  excerpt?: T;
+  body?: T;
+  cover?: T;
+  cover_alt?: T;
+  tags?: T;
+  related_properties?: T;
+  seo_title?: T;
+  seo_description?: T;
+  noindex?: T;
+  status?: T;
+  published_at?: T;
+  category?: T;
+  author?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-covers_select".
+ */
+export interface PostCoversSelect<T extends boolean = true> {
+  post?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+  sizes?:
+    | T
+    | {
+        w480?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        w960?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        w1600?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  body?: T;
+  seo_title?: T;
+  seo_description?: T;
+  noindex?: T;
+  is_draft?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -236,6 +979,41 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers_select".
+ */
+export interface CustomersSelect<T extends boolean = true> {
+  name?: T;
+  session_version?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "favorites_select".
+ */
+export interface FavoritesSelect<T extends boolean = true> {
+  customer?: T;
+  property?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -276,6 +1054,43 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings".
+ */
+export interface Setting {
+  id: string;
+  /**
+   * Тільки одне місце: інакше об’єкти задвояться.
+   */
+  properties_source: 'plektan' | 'admin';
+  exchange_rates: {
+    UAH: number;
+    EUR: number;
+  };
+  last_sync_at?: string | null;
+  sync_cursor?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings_select".
+ */
+export interface SettingsSelect<T extends boolean = true> {
+  properties_source?: T;
+  exchange_rates?:
+    | T
+    | {
+        UAH?: T;
+        EUR?: T;
+      };
+  last_sync_at?: T;
+  sync_cursor?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -1,17 +1,14 @@
-import type { Access, CollectionBeforeChangeHook, CollectionConfig, FieldAccess } from "payload";
+import type { Access, CollectionBeforeChangeHook, CollectionConfig } from "payload";
 
-import { isAdminUser, isStaffUser, type UserRole } from "../access";
+import { adminField, adminOnly, isAdminUser, isStaffUser, type UserRole } from "../access";
+import { selectOptions } from "../fields";
 
 const ROLE_LABELS: Record<UserRole, string> = { admin: "Адміністратор", realtor: "Рієлтор" };
-
-const adminOnly: Access = ({ req }) => isAdminUser(req.user);
 
 const adminOrSelf: Access = ({ req }) => {
   if (isAdminUser(req.user)) return true;
   return isStaffUser(req.user) && req.user ? { id: { equals: req.user.id } } : false;
 };
-
-const adminField: FieldAccess = ({ req }) => isAdminUser(req.user);
 
 // The first account on an empty database (the create-first-user screen) must be able to manage the others.
 const firstUserIsAdmin: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
@@ -26,9 +23,10 @@ export const Users: CollectionConfig = {
   labels: { singular: "Працівник", plural: "Працівники" },
   auth: true,
   admin: {
+    group: "Люди",
     useAsTitle: "email",
     defaultColumns: ["email", "name", "role"],
-    hidden: ({ user }) => user?.role !== "admin",
+    hidden: ({ user }) => user?.collection !== "users" || user.role !== "admin",
   },
   access: {
     admin: ({ req }) => isStaffUser(req.user),
@@ -47,7 +45,7 @@ export const Users: CollectionConfig = {
       label: "Роль",
       required: true,
       defaultValue: "realtor" satisfies UserRole,
-      options: Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label })),
+      options: selectOptions(ROLE_LABELS),
       access: { create: adminField, update: adminField },
       // Not offered on the create-first-user screen (no one is signed in yet): that account is the admin anyway.
       admin: { condition: (_data, _siblingData, { user }) => Boolean(user) },
