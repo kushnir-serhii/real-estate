@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/clean-route-cache.mjs",
+    "prebuild": "node scripts/clean-route-cache.mjs && node scripts/migrate-before-build.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

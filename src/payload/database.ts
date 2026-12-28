@@ -12,6 +12,17 @@ const sqliteUrl = (): string => {
   return `file:${dir}/cms-demo.db`;
 };
 
+/**
+ * Connections per process. A serverless host runs many instances at once, each with its own pool, so it gets a small
+ * one (and `DATABASE_URL` there is the pooled endpoint). `DATABASE_POOL_MAX` overrides; `VERCEL` is only a hint.
+ * Not below a few: a request inside a transaction may still read outside it.
+ */
+export const getPoolMax = (env: Record<string, string | undefined> = process.env): number => {
+  const configured = Number(env.DATABASE_POOL_MAX);
+  if (Number.isInteger(configured) && configured > 0) return configured;
+  return env.VERCEL ? 5 : 10;
+};
+
 // Ids are uuid strings, as in the old schema; the seed sets its own.
 const ids = { idType: "uuid", allowIDOnCreate: true } as const;
 
@@ -23,4 +34,9 @@ const ids = { idType: "uuid", allowIDOnCreate: true } as const;
 export const getDatabaseAdapter = (databaseUrl: string | null) =>
   databaseUrl === null
     ? sqliteAdapter({ ...ids, client: { url: sqliteUrl() }, wal: true, busyTimeout: 30_000 })
-    : postgresAdapter({ ...ids, pool: { connectionString: databaseUrl }, push: false, prodMigrations: migrations });
+    : postgresAdapter({
+        ...ids,
+        pool: { connectionString: databaseUrl, max: getPoolMax() },
+        push: false,
+        prodMigrations: migrations,
+      });

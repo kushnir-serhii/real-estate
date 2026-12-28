@@ -5,8 +5,27 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { toNextRedirects } from "./src/constants/redirects";
 import { SECURITY_HEADERS } from "./src/constants/security-headers";
 import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
+import { isDemoEnv } from "./src/lib/data-driver";
+
+/** sharp's shared libraries (libvips) are loaded by the native module itself: the file trace misses them. */
+const SHARP_FILES = ["./node_modules/@img/**/*"];
+
+/**
+ * What only the SQLite demo reads at runtime and the file trace can't see: `drizzle-kit` (the schema push on a cold
+ * start, loaded through `require.resolve`), the native binaries of libSQL and the seed photos. Without them a
+ * serverless or standalone copy of the demo has no tables or no photos. A build on Postgres needs none of it.
+ */
+const DEMO_FILES = [
+  "./node_modules/drizzle-kit/{package.json,api.js,api.mjs}",
+  "./node_modules/libsql/**/*",
+  "./node_modules/@libsql/**/*",
+  "./public/placeholders/**/*",
+];
 
 const nextConfig: NextConfig = {
+  // `.next/standalone` is a self-contained server: the Docker image of the production host (spec 023).
+  output: "standalone",
+  outputFileTracingIncludes: { "/**": isDemoEnv(process.env) ? [...SHARP_FILES, ...DEMO_FILES] : SHARP_FILES },
   experimental: {
     agentUpgrade: "security",
     // Two root layouts (site, Payload admin): unmatched URLs render `app/global-not-found.tsx`.

@@ -5,6 +5,9 @@ import { isCronAuthorized } from "@/lib/cron/check-cron-secret";
 import { runSync } from "@/lib/sync/run-sync";
 import { decideSync } from "@/lib/sync/sync-guard";
 
+/** Seconds a serverless host may let a run take (Next route config, ignored by a plain Node server). */
+export const maxDuration = 300;
+
 /** A run can outlast the schedule (the first one geocodes every address): never two at once in this process. */
 let running = false;
 
