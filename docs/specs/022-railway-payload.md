@@ -117,11 +117,11 @@ Why (stack review, 2026-11-16):
 ## Open questions
 - R2 uploads get no long `Cache-Control` from the storage adapter: a Cloudflare Cache Rule on the R2 domain sets it (023). Draft property photos served by the app are `public` like the public R2 bucket (random URLs); accepted unless a client needs private drafts.
 - `/api/demo/reset` is not behind Access (demo only, staff login required). `HEAD` on a Payload file answers 404 (only `GET` is routed). A refused forwarded admin server action logs a harmless `Error: aborted` from Next.
-- Vercel limits request bodies to 4.5 MB, so most phone photos fail to upload on the Vercel stage (not on HostPro). Turn on R2 client uploads (`clientUploads` in `storage-s3` + R2 CORS) or accept it for development?
-- Previews and the stable Vercel site share one R2 bucket if given the same keys: separate Preview keys/bucket, or accept it?
-- 023: a Docker image built without `DATABASE_URL` prerenders demo pages; the image build needs a decision there.
+- Vercel limits request bodies to 4.5 MB, so most phone photos fail to upload on the Vercel stage (not on HostPro). **Accepted (2026-12-28)** for development; no client uploads.
+- Previews and the stable Vercel site share one R2 bucket if given the same keys. **Accepted (2026-12-28):** development only.
+- 023: a Docker image built without `DATABASE_URL` would prerender demo pages. **Decided (2026-12-28):** no prerender in the image build, pages render from the VPS database on first request (023 slice 2).
 - Admin details (5b): Payload's small buttons get 44px only on touch screens (`pointer: coarse`); demo reset takes 10–13 s in dev (check on a production build).
-- **Decided in 5a (confirm at review):** only `admin` deletes, and only never-published drafts in admin mode; exchange rates and the source switch are admin-only; leads are read-only for staff; photos removed from a property or post are deleted; uploads ≤ 30 MB with randomised names; `slug` (once published), computed prices and sync columns are server-only.
+- **Decided in 5a (confirmed by the user 2026-12-28):** only `admin` deletes, and only never-published drafts in admin mode; exchange rates and the source switch are admin-only; leads are read-only for staff; photos removed from a property or post are deleted; uploads ≤ 30 MB with randomised names; `slug` (once published), computed prices and sync columns are server-only.
 - HEIC photos aren't converted on the server (the old client-side resize is gone); R2 uploads' `Cache-Control` unchecked; CI job `payload-database` is now `database` (check branch protection; GitHub `DATA_DRIVER` variable and Supabase secrets are obsolete).
 - Agent photos from sync still go through `src/lib/r2` (local fallback `public/r2-local`, not served by `next start` when added after the build): slice 5 makes them a Payload upload.
 - The sync saves its cursor with a normal settings save; an admin saving settings in the same instant could overwrite it. Low risk; a column-only update like the lead deliveries would close it.
