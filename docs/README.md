@@ -12,5 +12,5 @@ Start with the root [README.md](../README.md) (quickstart) and [template.md](tem
 | [template.md](template.md) | Starting a new project from this template: brand, colours, mock data, which services to connect in what order. |
 | [setup.md](setup.md) | Leaving demo mode and connecting the real accounts (Supabase, Cloudflare, Plektan, Telegram): status, keys, migrations to apply. |
 | [specs/](specs/) | One spec per task, split into slices. New ones start from [specs/_template.md](specs/_template.md). |
-| [reference/stack.md](reference/stack.md) | Original working notes (Ukrainian): stack, costs, decisions, stages, open questions. |
+| [reference/stack.md](reference/stack.md) | Target stack vs current code, features by stage, technical decisions, open questions (Ukrainian). Prices and client agreements are kept in the Claude project, not in the repo. |
 | [reference/plektan-api.md](reference/plektan-api.md) | Plektan CRM API reference (Ukrainian). |

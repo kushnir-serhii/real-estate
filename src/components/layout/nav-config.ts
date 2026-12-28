@@ -1,17 +1,17 @@
-export const NAV_LINKS = [
-  { href: "", label: "Купити", activePath: null },
-  { href: "", label: "Орендувати", activePath: null },
-  { href: "", label: "Про нас", activePath: "" },
-  { href: "", label: "Блог", activePath: "" },
-  { href: "", label: "Контакти", activePath: "" },
-] as const;
 // export const NAV_LINKS = [
-//   { href: "/catalog?deal=sell", label: "Купити", activePath: null },
-//   { href: "/catalog?deal=rent_long", label: "Орендувати", activePath: null },
-//   { href: "/about", label: "Про нас", activePath: "/about" },
-//   { href: "/blog", label: "Блог", activePath: "/blog" },
-//   { href: "/contacts", label: "Контакти", activePath: "/contacts" },
+//   { href: "", label: "Купити", activePath: null },
+//   { href: "", label: "Орендувати", activePath: null },
+//   { href: "", label: "Про нас", activePath: "" },
+//   { href: "", label: "Блог", activePath: "" },
+//   { href: "", label: "Контакти", activePath: "" },
 // ] as const;
+export const NAV_LINKS = [
+  { href: "/catalog?deal=sell", label: "Купити", activePath: null },
+  { href: "/catalog?deal=rent_long", label: "Орендувати", activePath: null },
+  { href: "/about", label: "Про нас", activePath: "/about" },
+  { href: "/blog", label: "Блог", activePath: "/blog" },
+  { href: "/contacts", label: "Контакти", activePath: "/contacts" },
+] as const;
 
 /**
  * A desktop nav item (links and the phone): text in the header colour, a 2px underline in the current text colour
@@ -23,9 +23,14 @@ export const NAV_ITEM_CLASS = [
   "after:absolute after:inset-x-3 after:bottom-2 after:h-0.5 after:origin-center after:scale-x-0 after:rounded-control after:bg-current after:transition-transform after:duration-(--duration-base) after:ease-out-soft hover:after:scale-x-100 focus-visible:after:scale-x-100 motion-reduce:after:transition-none",
 ].join(" ");
 
-/** Extra classes for ghost icon buttons in the header: light text and a light hover while it is transparent over the hero. */
-export const HEADER_ICON_CLASS =
-  "on-hero:hover:bg-on-scrim/15 on-hero:hover:text-on-scrim";
+/**
+ * Extra classes for ghost icon buttons in the header. Hover = a denser tint, no outline, because
+ * the default ghost tint is almost invisible here; light text and tint while the bar is transparent over the hero.
+ */
+export const HEADER_ICON_CLASS = [
+  "hover:bg-foreground/15 dark:hover:bg-foreground/20",
+  "on-hero:hover:bg-on-scrim/25 on-hero:hover:text-on-scrim",
+].join(" ");
 
 export const CTA_LINK = {
   href: "/contacts#zv-yazok",

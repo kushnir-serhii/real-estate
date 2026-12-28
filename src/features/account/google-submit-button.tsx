@@ -24,7 +24,7 @@ export const GoogleSubmitButton = () => {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-control border border-google-button-border bg-google-button px-4 text-base font-medium text-google-button-foreground transition-[background-color,box-shadow] duration-(--duration-base) ease-out-soft outline-none hover:bg-[color-mix(in_oklch,var(--google-button),var(--google-button-foreground)_5%)] hover:shadow-md hover:shadow-foreground/10 focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none"
+      className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-control border border-google-button-border bg-google-button px-4 text-base font-medium text-google-button-foreground transition-[background-color,box-shadow] duration-(--duration-base) ease-out-soft outline-none hover:bg-[color-mix(in_oklch,var(--google-button),var(--google-button-foreground)_5%)] focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none"
     >
       {pending ? (
         <LoaderCircle className="size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />

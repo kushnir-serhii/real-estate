@@ -27,7 +27,7 @@ function PopoverContent({
         sideOffset={sideOffset}
         collisionPadding={8}
         className={cn(
-          "z-50 w-96 max-w-(--radix-popover-content-available-width) origin-(--radix-popover-content-transform-origin) rounded-2xl bg-popover p-5 text-popover-foreground shadow-float ring-1 ring-foreground/10 outline-none motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95",
+          "z-50 w-96 max-w-(--radix-popover-content-available-width) origin-(--radix-popover-content-transform-origin) rounded-2xl bg-popover p-5 text-popover-foreground ring-1 ring-foreground/20 outline-none motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95",
           className
         )}
         {...props}

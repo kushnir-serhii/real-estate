@@ -7,7 +7,7 @@ The website and admin for **Diplomat Hall**, a fictional real estate agency in K
 
 **The site is the foundation, the CRM is optional.** The owner (Andrii) may drop Plektan. Properties, photos, leads and clients therefore live in our Supabase + R2; Plektan is an external source and the channel to the portals, not the store. Without Plektan only portal publishing disappears.
 
-Background, costs and stages: [reference/stack.md](reference/stack.md).
+Target stack, stages and decisions: [reference/stack.md](reference/stack.md).
 
 ## Users
 - **Visitors** — buying or renting; mostly on phones; non-technical. Want real photos, clear price, fast contact. Browsing and leaving a request never need an account. Optionally they sign in with Google (spec 019) so their saved properties follow them to every device; signing in is never required.
@@ -52,7 +52,7 @@ Background, costs and stages: [reference/stack.md](reference/stack.md).
 
 The Plektan partner button ("Ми працюємо з Plektan") is in the footer of every page **only when the Plektan integration is on** (`PLEKTAN_API_KEY` set); the demo doesn't show it.
 
-Build order and status: [roadmap.md](roadmap.md). Later options (login via Telegram, email + password accounts [020](specs/020-email-accounts.md), saved searches with Telegram alerts, price-drop alerts, XML feed to LUN, simple lead pipeline) are in [reference/stack.md](reference/stack.md) → «Можливий функціонал»; not planned yet.
+Build order and status: [roadmap.md](roadmap.md). Later options (email + password accounts [020](specs/020-email-accounts.md), saved searches with Telegram alerts, price-drop alerts, XML feed to LUN, simple lead pipeline) are in [reference/stack.md](reference/stack.md) → «Можливий функціонал»; not planned yet.
 
 ## Design principles
 **Template, mock data:** the site is a template for the real project. All agency data (name, contacts, messengers, texts, coordinates) is mock and lives only as consts in `src/constants/` and the typed seed in `src/lib/demo/seed/`, so the real agency's data replaces it in one place. Components never hardcode agency data. `supabase/seed.sql` is generated from that seed (`pnpm seed:sql`).
@@ -67,6 +67,8 @@ Build order and status: [roadmap.md](roadmap.md). Later options (login via Teleg
 6. Fast: Core Web Vitals green on mobile; images sized and lazy.
 
 ## Technical frame
+This is the stack the code runs on now. The target is Payload CMS + Postgres on a HostPro VPS: [022](specs/022-railway-payload.md), [023](specs/023-hostpro-vps.md).
+
 - Next.js (App Router, TypeScript) at the repo root, deployed to Cloudflare Workers via OpenNext. SSR/ISR for SEO.
 - **Demo mode:** `DATA_DRIVER=demo` (the default without Supabase env) swaps the data store, admin auth and photo storage for in-memory equivalents behind the same interfaces (`src/lib/db/`, `src/lib/demo/`); nothing is loaded from third parties (fonts, maps and badge are local). `pnpm install && pnpm dev` needs no Docker, keys or network. `DATA_DRIVER=supabase` is the real stack below.
 - Supabase Postgres (Pro) with RLS; Supabase Auth for the admin (email + password) and for visitors (Google only).

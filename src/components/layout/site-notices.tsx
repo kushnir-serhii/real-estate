@@ -24,7 +24,7 @@ export const SiteNotices = () => {
       <div
         className={
           message
-            ? "pointer-events-auto flex min-h-chat-button items-center gap-1 rounded-lg bg-ink py-1.5 pr-1.5 pl-4 text-on-ink shadow-float ring-1 ring-ink-border motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
+            ? "pointer-events-auto flex min-h-chat-button items-center gap-1 rounded-lg bg-ink py-1.5 pr-1.5 pl-4 text-on-ink ring-1 ring-ink-border motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
             : undefined
         }
       >

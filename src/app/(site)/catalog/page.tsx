@@ -62,19 +62,32 @@ const CatalogPage = async ({ searchParams }: CatalogPageProps) => {
       <PageHeader eyebrow={CATALOG_PAGE.eyebrow} title={catalogTitle(state)} />
 
       <div className="site-container pb-16 sm:pb-24 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <aside aria-label="Фільтри" className="hidden rounded-2xl bg-card p-5 ring-1 ring-foreground/10 lg:block">
-          <p className="mb-5 flex items-center gap-2 text-xl leading-tight font-semibold">
+        {/* Follows the scroll under the header (4rem when scrolled, +1rem gap). Taller than the screen: its fields
+            scroll inside, the heading and the buttons stay in view. */}
+        <aside
+          aria-label="Фільтри"
+          className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 lg:flex"
+        >
+          <p className="flex shrink-0 items-center gap-2 px-5 pt-5 pb-4 text-xl leading-tight font-semibold">
             <SlidersHorizontal className="size-4 text-brand-text" aria-hidden="true" />
             Фільтри
           </p>
-          <CatalogFiltersForm key={query} state={state} districts={districts} idPrefix="filters-side" />
+          <div className="min-h-0 overflow-y-auto px-5 pt-1 [scrollbar-width:thin]">
+            <CatalogFiltersForm
+              key={query}
+              state={state}
+              districts={districts}
+              idPrefix="filters-side"
+              stickyActions="side"
+            />
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="lg:hidden">
               <FiltersSheet key={query} activeCount={activeCount}>
-                <CatalogFiltersForm state={state} districts={districts} idPrefix="filters-sheet" stickyActions />
+                <CatalogFiltersForm state={state} districts={districts} idPrefix="filters-sheet" stickyActions="sheet" />
               </FiltersSheet>
             </div>
             <div className="ml-auto flex items-center gap-2">

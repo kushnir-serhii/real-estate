@@ -6,7 +6,7 @@ import { FAQ } from "@/constants/home";
 import { faqSchema } from "@/features/seo/schemas";
 import { HomeSection } from "./home-section";
 
-/** Native `<details>` accordion: works without JS and by keyboard. The plus turns into a cross via CSS. */
+/** Native `<details>` accordion: works without JS and by keyboard. The opening and the plus → cross are CSS. */
 export const Faq = () => (
   <HomeSection labelledBy="faq-title">
     <JsonLd data={faqSchema(FAQ.items)} />
@@ -16,15 +16,17 @@ export const Faq = () => (
       </div>
       <div className="reveal border-t border-border">
         {FAQ.items.map((item) => (
-          <details key={item.question} className="group/faq border-b border-border">
+          <details key={item.question} className="group/faq details-smooth border-b border-border">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold outline-none marker:hidden hover:text-brand-text focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 break-words">{item.question}</span>
               <Plus
-                className="size-5 shrink-0 text-brand-text transition-transform duration-(--duration-base) ease-(--ease-out-soft) group-open/faq:rotate-45 motion-reduce:transition-none"
+                className="size-5 shrink-0 text-brand-text transition-transform duration-(--duration-slow) ease-(--ease-out-soft) group-open/faq:rotate-45 motion-reduce:transition-none"
                 aria-hidden="true"
               />
             </summary>
-            <p className="max-w-prose pb-5 text-muted-foreground">{item.answer}</p>
+            <div className="min-h-0 overflow-hidden">
+              <p className="max-w-prose pb-5 text-muted-foreground">{item.answer}</p>
+            </div>
           </details>
         ))}
       </div>

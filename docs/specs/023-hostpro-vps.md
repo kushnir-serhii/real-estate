@@ -1,13 +1,13 @@
-# 023 — Production on a Hostpro VPS (alternative to Railway)
+# 023 — Production on a HostPro VPS
 
 **Status:** draft · **Depends on:** 022 (slices 1–6) · **Route(s):** all public routes unchanged
 
-> **Possible option, not chosen.** An alternative to 022 slice 6b (Railway) for production. Built only if the client wants hosting with HostPro. Until then 022 stays as written.
+> **Chosen production target (2026-12-17):** the client wants HostPro. Railway is dropped. The VPS is **not paid for yet**: nothing on the server can start until it is.
 
 ## Goal
-The 022 build (Next.js + Payload, Node runtime) runs in production on one HostPro NVMe VPS in Poland, with Postgres on the same server and Cloudflare in front. The client keeps everything at one Ukrainian provider; the site behaves the same as on Railway.
+The 022 build (Next.js + Payload, Node runtime) runs in production on one HostPro NVMe VPS in Poland, with Postgres on the same server and Cloudflare in front. The client keeps everything at one Ukrainian provider; the public site doesn't change.
 
-Why consider it (stack review, 2026-11-16):
+Why it works (stack review, 2026-11-16):
 - A plain Node server runs Next.js with every feature (SSR, ISR, Server Actions, middleware, `sharp`), no OpenNext, no platform limits.
 - Postgres on the same server: no network hop per query.
 - HostPro includes OS updates, daily server backups (30 days), availability monitoring and a Telegram status bot.
@@ -25,15 +25,17 @@ Facts from the plan page (hostpro.ua/en/nvme-vps): KVM, full root access, free a
 - **NVMe VPS-2** (1 vCPU, 4 GB RAM, 80 GB NVMe) — the minimum, with the image built in GitHub Actions (never `next build` on the server).
 - **NVMe VPS-3** (2 vCPU, 6 GB, 100 GB) — if the Plektan sync or traffic slows the site.
 - VPS-1 (2 GB) is too small for Next + Payload + Postgres.
+- HostPro's shared hosting is not an option: 0.5–1.5 GB RAM per account, shared CPU, manual deploys.
+- Photos live in R2, so the server disk doesn't have to hold them.
 - Location: Poland. Premium NVMe differs only in CPU (AMD EPYC); not needed.
-- Prices are the client's concern; check them on the site before quoting.
+- Prices are kept in the Claude project, not here; check them on the site before quoting.
 
 ## Responsibility split
 | HostPro | Us |
 | --- | --- |
 | OS install and updates (Ubuntu 24.04 LTS) | Docker Compose, env, deploy pipeline |
 | Docker and Postgres install | Updating container images (app, Postgres) |
-| Firewall: 80/443 only from Cloudflare, on request | `pg_dump` to R2 and the restore runbook |
+| Firewall: 80/443 only from Cloudflare, on request | Daily `pg_dump` and the restore runbook |
 | Daily server backups, 30 days | External uptime check + Telegram alert |
 | Availability monitoring | Cloudflare setup (DNS, WAF, Access, cache) |
 
@@ -41,12 +43,13 @@ Facts from the plan page (hostpro.ua/en/nvme-vps): KVM, full root access, free a
 - In:
   - Docker Compose on the VPS: `app` (Next standalone + Payload), `postgres` (major version pinned), `restart: always`, health checks; Postgres not published outside the Docker network.
   - Deploy: GitHub Actions builds the image → GHCR → SSH (deploy key) → `docker compose pull && up -d`; rollback = previous image tag.
+  - Branches (proposed): `develop` → Vercel preview, `main` → HostPro. One codebase, only env vars differ.
   - Cron: `/api/cron/*` called by host cron (or a small cron container) with the secret.
   - TLS: Cloudflare edge certificate + **Cloudflare Origin Certificate** on the server (free, long-lived, SSL mode Full (strict)); no paid SSL, no certbot.
   - Origin lockdown: HostPro firewall (Cloudflare IPs only) + a secret header added by a Cloudflare Transform Rule and checked in middleware; `/admin` behind Cloudflare Access.
   - Images: Cloudflare loader / sizes on upload, as in 022 (no on-server `next/image` optimisation).
-  - Backups: `pg_dump` twice a day → dated file in R2 (14–30 days); HostPro server backups as the second layer.
-  - Monitoring: external uptime check on the health route → Telegram.
+  - Backups (decided 2026-11-17): `pg_dump` once a day to a dated file on the server disk, timed before HostPro's daily server backup, so each server copy holds a consistent dump. No separate copy in R2, see «Known risks».
+  - Monitoring: `/api/health` runs `SELECT 1` and answers 200 or 503. A Cloudflare Worker with a Cron Trigger calls it every 1–5 minutes, and after two failures in a row sends a Telegram message. The last state is kept in KV, so only «down» and «up» are sent.
   - Docs: `docs/setup.md` → «Production on HostPro VPS» and a restore runbook.
 - Out:
   - Several servers, load balancing, automatic failover.
@@ -54,7 +57,7 @@ Facts from the plan page (hostpro.ua/en/nvme-vps): KVM, full root access, free a
   - A paid admin contract with HostPro.
 
 ## Data
-Same as 022: Payload collections, Postgres behind `DATABASE_URL` (`postgres://…@postgres:5432/…` inside the Compose network), photos in R2. Moving from Railway or Neon: `pg_dump`/`pg_restore`, same Postgres major version.
+Same as 022: Payload collections, Postgres behind `DATABASE_URL` (`postgres://…@postgres:5432/…` inside the Compose network), photos in R2. Moving from Neon (development): `pg_dump`/`pg_restore`, same Postgres major version.
 
 ## Slices
 
@@ -82,26 +85,30 @@ Same as 022: Payload collections, Postgres behind `DATABASE_URL` (`postgres://�
   - [ ] HTML isn't cached by Cloudflare; Core Web Vitals green (`pnpm perf`).
 
 ### [ ] 4. Backups, monitoring, runbook
-- **Build:** `pg_dump` twice a day → R2 with retention; uptime check → Telegram; runbook «restore on a new VPS».
+- **Build:** daily `pg_dump` to disk with retention; health route and uptime check → Telegram; runbook «restore on a new VPS».
 - **Files:** `deploy/hostpro/backup.sh`, `docs/setup.md`
 - **Agent:** backend · **Model:** sonnet (docs: haiku)
 - **Accept:**
   - [ ] a dump restores into an empty Postgres on a test VPS.
+  - [ ] stopping the app sends one «down» message, starting it sends one «up» message.
   - [ ] the runbook brings the site up on a fresh VPS in ≤ 2 hours, checked once end to end.
 
 ## Known risks
-- **One server:** a hardware failure takes the site and DB down together; HostPro gives no recovery time. Mitigation: dumps in R2 + the tested runbook.
+- **One server:** a hardware failure takes the site and DB down together; HostPro gives no recovery time. Mitigation: the dump inside HostPro's server backups + the tested runbook.
+- **All copies are at HostPro:** without a dump in R2, losing access to the HostPro account loses the site and every backup. See «Open questions».
 - **Server backup consistency** for a running Postgres is unconfirmed — `pg_dump` is the backup we rely on.
 - **Plan upgrade** may move the VPS and cause downtime — do it at night, with a fresh dump first.
 - Updating images (Postgres minor versions, app dependencies) is on us — part of the monthly support.
 
 ## External needs
-- Client decision: HostPro VPS (this spec) or Railway (022 slice 6b).
+- **Client pays for the VPS** (not done as of 2026-12-17).
 - HostPro account in the client's name, VPS-2 in Poland; developer SSH key.
 - Cloudflare zone for the domain (NS moved from HostPro), Origin Certificate, Access policy.
-- R2 bucket and keys for photos and dumps; GHCR access for the deploy.
+- R2 bucket and keys for photos; GHCR access for the deploy.
 
 ## Open questions
+- Bring back a copy of the dump in R2 before launch? (recommended: yes, see «Known risks»)
+- HostPro: how long does a restore from their backup take, and is the Postgres copy consistent?
 - Support contract with the client for server upkeep (updates, monitoring, restore).
 - VPS-2 vs VPS-3: decide after a load check with the real Plektan data.
 
@@ -109,3 +116,4 @@ Same as 022: Payload collections, Postgres behind `DATABASE_URL` (`postgres://�
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-11-16 | — | spec drafted | possible alternative to 022 slice 6b; HostPro support answers recorded |
+| 2026-12-17 | — | chosen as the production target | client wants HostPro; replaces 022 slice 6b; backups changed to a daily dump on disk (decision of 2026-11-17); monitoring detailed |

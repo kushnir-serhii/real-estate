@@ -17,7 +17,7 @@ type PriceSliderProps = {
 };
 
 const THUMB_CLASS =
-  "relative block size-6 rounded-full border-2 border-brand bg-background shadow-xs outline-none transition-shadow after:absolute after:-inset-2.5 after:content-[''] hover:ring-4 hover:ring-brand/20 focus-visible:ring-4 focus-visible:ring-ring/50";
+  "relative block size-6 rounded-full border-2 border-brand bg-background outline-none transition-shadow after:absolute after:-inset-2.5 after:content-[''] hover:ring-4 hover:ring-brand/20 focus-visible:ring-4 focus-visible:ring-ring/50";
 
 /** Dual-thumb slider on bin edges; the thumb hit area is 44px. Arrows, Page Up / Down, Home / End work (Radix). */
 export const PriceSlider = ({ bins, positions, onChange, from, to, currency }: PriceSliderProps) => (

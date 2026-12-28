@@ -19,8 +19,8 @@ type CatalogFiltersFormProps = {
   districts: string[];
   /** Unique per rendered instance (sidebar, sheet, no-JS fallback) so ids don't clash. */
   idPrefix: string;
-  /** Sheet: action buttons stick to the bottom of the scrolling panel. */
-  stickyActions?: boolean;
+  /** Action buttons stick to the bottom of the scrolling panel: the phone sheet or the desktop sidebar. */
+  stickyActions?: "sheet" | "side";
 };
 
 const CHIP_CLASS =
@@ -88,7 +88,7 @@ export const CatalogFiltersForm = ({
   state,
   districts,
   idPrefix,
-  stickyActions = false,
+  stickyActions,
 }: CatalogFiltersFormProps) => {
   const kinds = state.property_type ? PROP_KINDS_BY_PROPERTY[state.property_type] : [];
   // Keep a district from the URL selectable even if no published property has it any more.
@@ -190,7 +190,9 @@ export const CatalogFiltersForm = ({
       <div
         className={cn(
           "grid grid-cols-2 gap-2",
-          stickyActions && "sticky bottom-0 -mx-4 border-t bg-popover px-4 py-3",
+          stickyActions && "sticky bottom-0 z-10 border-t",
+          stickyActions === "sheet" && "-mx-4 bg-popover px-4 py-3",
+          stickyActions === "side" && "-mx-5 bg-card px-5 py-4",
         )}
       >
         <Link href={resetHref(state)} className={buttonVariants({ variant: "outline", size: "lg" })}>

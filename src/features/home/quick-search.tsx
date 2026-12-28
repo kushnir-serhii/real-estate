@@ -66,7 +66,7 @@ export const QuickSearch = () => {
           ))}
         </div>
       </fieldset>
-      <div className="grid divide-y divide-border overflow-hidden rounded-lg bg-card text-card-foreground shadow-float ring-1 ring-border lg:grid-cols-[1fr_1fr_1.3fr_auto] lg:divide-x lg:divide-y-0">
+      <div className="grid divide-y divide-border overflow-hidden rounded-float bg-card text-card-foreground ring-1 ring-border lg:grid-cols-[1fr_1fr_1.3fr_auto] lg:divide-x lg:divide-y-0">
         <Field label="Тип" htmlFor={typeId}>
           <FormSelect id={typeId} name="property_type" options={TYPE_OPTIONS} className={CELL_SELECT} />
         </Field>
@@ -76,7 +76,7 @@ export const QuickSearch = () => {
         <Field label="Бюджет" htmlFor={budgetId}>
           <PriceRangeField variant="popover" appearance="cell" id={budgetId} />
         </Field>
-        <div className="p-2">
+        <div className="p-2.5">
           <Button type="submit" variant="default" size="lg" className="h-12 w-full lg:h-full lg:px-8">
             <Search aria-hidden="true" />
             Знайти
