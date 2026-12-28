@@ -11,10 +11,10 @@ Edit the constants (all text is Ukrainian, all values are mock):
 | `src/constants/brand.ts` | `BRAND.name`, `tagline`, `siteTitle`, `siteDescription`; `OG_DEFAULT_IMAGE` |
 | `src/constants/contacts.ts` | phone (`display` + `href`), email, address, hours, map coordinates, messengers, socials |
 | `src/constants/home.ts` | hero lead text and image |
-| `src/constants/pages.ts` | built-in texts of «Головна», «Про агентство», «Контакти», «Політика конфіденційності» (shown while the `pages` row is empty) |
+| `src/constants/pages.ts` | built-in texts of «Головна», «Про агентство», «Контакти», «Політика конфіденційності» (shown while the page doesn't exist in the CMS) |
 | `src/constants/assistant.ts` | assistant name, role, greeting, FAQ and rules |
-| `src/app/admin/layout.tsx` | admin page titles (`Адмінка …`) |
-| `supabase/config.toml` | local Supabase `project_id` |
+| `src/payload.config.ts` | admin title (`Адмінка Diplomat Hall`) |
+| `src/features/cms/branding/` | admin logo, icon and sign-in notes |
 | `src/lib/geocode/client.ts` | the geocoder `User-Agent` (`DiplomatHallSync`) |
 | `.env.example` / production env | `NEXT_PUBLIC_SITE_URL` (the real domain) |
 
@@ -28,7 +28,7 @@ All colours are tokens in `src/app/globals.css`; components never hardcode them.
 - accent text and links (`--primary` on `--background`): at least 4.5:1;
 - focus ring (`--ring` on `--background`): at least 3:1.
 
-Do it in both themes. The `/design` page shows the tokens.
+Do it in both themes. The `/design` page shows the tokens. The admin theme is in `src/app/(payload)/admin.css`.
 
 ## 3. Logo, favicon, social image
 
@@ -37,17 +37,17 @@ Do it in both themes. The `/design` page shows the tokens.
 
 ## 4. Mock data
 
-The demo runs on in-memory data from `src/lib/demo/seed/` (`properties.ts`, `photos.ts`, `agents.ts`, `pages.ts`, `leads.ts`). Edit or replace these files: listings (keep addresses, prices and descriptions consistent), agents (phones, `@example.com` emails), page texts, leads. Photos are in `public/placeholders/`. The data layer picks the source with `DATA_DRIVER` (`demo` by default without Supabase env, `supabase` for the real database).
+Start with `pnpm install && pnpm dev`: with no env the app runs the SQLite demo and loads the typed seed from `src/lib/demo/seed/` (`properties.ts`, `extra-properties.ts`, `photos.ts`, `agents.ts`, `pages.ts`, `posts.ts`, `leads.ts`). Edit or replace these files: listings (keep addresses, prices and descriptions consistent), agents (phones, `@example.com` emails), page texts, posts, leads. Photos are in `public/placeholders/`. The seed never overwrites a row that already exists: after editing it, press «Скинути демо-дані» in the admin (or delete `.data/`).
 
 ## 5. Connect real services
 
-In this order (details and steps: `docs/setup.md`):
+In this order (details and steps: [setup.md](setup.md)):
 
-1. **Supabase** (database, auth, RLS). Then set `DATA_DRIVER=supabase`, apply migrations, create the first admin.
-2. **Cloudflare** (R2 for photos) and a Node host and `NEXT_PUBLIC_SITE_URL`.
+1. **Postgres** (`DATABASE_URL`, `PAYLOAD_SECRET`): Neon for development, the production server's own database for the live site. Then open `/admin` and create the first user (it becomes the admin).
+2. **Cloudflare R2** (photos), a Node host and `NEXT_PUBLIC_SITE_URL`.
 3. **Turnstile** (spam check on lead forms).
 4. **Telegram bot** (new-lead alerts to the manager).
 5. **Plektan** (listing sync and lead channel), only if the agency uses it. The site works without it.
 6. **LLM key** (real assistant instead of the scripted fixture).
 
-Before going live, replace the demo seed (`src/lib/demo/seed/`; `supabase/seed.sql` is generated from it with `pnpm seed:sql`, run it after editing the seed) and the demo texts with real ones, and read the checklist in `docs/setup.md`.
+Before going live, replace the demo texts in `src/constants/` with real ones, don't run `pnpm payload:seed` on the client's database (it is demo content), and read the checklist in [setup.md](setup.md).

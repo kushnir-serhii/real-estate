@@ -1,22 +1,22 @@
 # Diplomat Hall — цільовий стек, функціонал, рішення
 
-Оновлено: 2026-12-17. Робочий документ (не для клієнта).
+Оновлено: 2026-12-28. Робочий документ (не для клієнта).
 
-**Цей файл описує ціль, а не поточний код.** Що працює в коді зараз — [product.md](../product.md) → «Technical frame». Перехід до цілі — спеки [022](../specs/022-railway-payload.md) (Payload + PostgreSQL) і [023](../specs/023-hostpro-vps.md) (VPS HostPro). API Plektan — [plektan-api.md](plektan-api.md).
+**Колонка «Ціль» — це прод у клієнта.** Що працює в коді зараз — колонка «Зараз у коді» та [product.md](../product.md) → «Technical frame». Перехід — спеки [022](../specs/022-railway-payload.md) (Payload + PostgreSQL, код) і [023](../specs/023-hostpro-vps.md) (VPS HostPro, ще не почато). API Plektan — [plektan-api.md](plektan-api.md).
 
 Ціни, пропозиції, домовленості з Андрієм, таски й релізи ведуться не тут, а в проєкті Claude «Real Estate Lyndrik».
 
 ## Стек
 | Шар | Зараз у коді | Ціль |
 |---|---|---|
-| Сайт | Next.js на Cloudflare Workers (OpenNext) | Next.js, Node.js у Docker (`output: 'standalone'`) на VPS HostPro |
-| Адмінка | власна | Payload CMS у тому ж Next.js-проєкті. Ліцензія MIT, акаунт чи хмара Payload не потрібні |
-| База | Supabase Postgres + RLS | PostgreSQL на тому ж VPS, Payload працює з нею через Drizzle-адаптер |
-| Вхід | Supabase Auth: адмінка — email і пароль, відвідувачі — Google | Payload auth. Для Google потрібен OAuth-плагін або окрема бібліотека, ще не вирішено |
-| Фото | Cloudflare R2, WebP у 2–3 розмірах | без змін. Розміри робимо при завантаженні або через Cloudflare, не через `next/image` на сервері |
-| Домен і захист | Cloudflare | Cloudflare попереду VPS: DNS, SSL, WAF, Access, кеш статики |
-| CRM | Plektan + API для сайту | без змін |
-| ШІ-асистент | LLM API | без змін |
+| Сайт | Next.js на Node.js (`output: 'standalone'`); для розробки та демо — Vercel | Next.js, Node.js у Docker на VPS HostPro |
+| Адмінка | Payload CMS у тому ж Next.js-проєкті (`/admin`, REST `/api/cms`) | без змін. Ліцензія MIT, акаунт чи хмара Payload не потрібні |
+| База | PostgreSQL через Drizzle-адаптер Payload: Neon для розробки; SQLite лише для офлайн-демо | PostgreSQL на тому ж VPS |
+| Вхід | Payload auth: персонал — email і пароль; відвідувачі — поки лише демо-заглушка Google, на PostgreSQL вимкнено | вхід відвідувачів через Google — [024](../specs/024-google-sign-in-payload.md) |
+| Фото | Payload uploads, WebP у 3 розмірах (`sharp`), Cloudflare R2 або локальні файли | R2. Розміри при завантаженні або через Cloudflare, не через `next/image` на сервері |
+| Домен і захист | перевірки на боці застосунку (секрет origin, Cloudflare Access), вимкнені без змінних | Cloudflare попереду VPS: DNS, SSL, WAF, Access, кеш статики |
+| CRM | Plektan + API для сайту (без ключа — фікстури) | без змін |
+| ШІ-асистент | LLM API (без ключа — сценарний) | без змін |
 | Антиспам | Cloudflare Turnstile | без змін |
 | Сповіщення | Telegram-бот менеджеру | + сповіщення клієнтам як опція. Для email потрібен сервіс відправки, наприклад Resend |
 
@@ -75,7 +75,7 @@
 
 ## Безпека даних
 - Акаунти (HostPro, Cloudflare, Plektan, домен) оформлюються на клієнта, у розробника доступ.
-- Публічно доступні лише опубліковані об'єкти; ліди тільки для адмінки; клієнт бачить лише свої дані. Зараз це RLS у Supabase, у цілі — правила доступу Payload.
+- Публічно доступні лише опубліковані об'єкти; ліди тільки для адмінки; клієнт бачить лише свої дані. Це правила доступу колекцій Payload (`src/payload/access.ts`).
 - Адмінка за логіном, ключі лише на сервері, HTTPS. Порт PostgreSQL назовні закритий.
 - Бекапи — спека [023](../specs/023-hostpro-vps.md).
 
@@ -84,6 +84,7 @@
 
 | Дата | Рішення | Чому |
 |---|---|---|
+| 2026-12-28 | Supabase прибрано повністю, поштового сервісу поки немає: відвідувачі — лише Google, пароль рієлтору змінює адмін | Клієнт оплатив HostPro з його базою |
 | 2026-12-17 | Продакшн на VPS HostPro, Railway відпадає | Клієнт хоче саме HostPro |
 | 2026-11-17 | Бекап бази: `pg_dump` раз на добу на диск сервера, без окремої копії в R2 | Дамп потрапляє в щоденну копію HostPro |
 | 2026-11-17 | Вхід клієнтів через Google або email, без Telegram | Telegram — лише канал сповіщень |

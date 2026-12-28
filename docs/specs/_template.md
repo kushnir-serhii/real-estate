@@ -10,7 +10,7 @@ One or two sentences: what the user can do when this is done, and why it matters
 - Out:
 
 ## Data
-Tables and columns used or added (`supabase/migrations/`), data-access functions (`src/lib/db/`), external clients (`src/lib/<service>/`).
+Collections and fields used or added (`src/payload/`, migration in `src/migrations/`), data-access functions (`src/lib/db/`), external clients (`src/lib/<service>/`).
 
 ## Slices
 
