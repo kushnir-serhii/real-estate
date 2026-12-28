@@ -170,6 +170,22 @@ describe("parseKyivDateTime", () => {
 describe("admin-only columns", () => {
   // run-sync spreads the mapped row into its insert / update patch and writes nothing else for the property,
   // so a column the mapper never returns is never written or reset by a sync (it keeps whatever the admin set).
+  it("never returns the signs and the neighbourhood staff set (spec 025)", () => {
+    for (const { item, view } of [...base, ...next]) {
+      const result = mapProperty(item, view, RATES);
+      if (result.kind !== "row") continue;
+      for (const column of ["is_eoselya", "has_shelter", "has_backup_power", "microdistrict"]) {
+        expect(Object.keys(result.row)).not.toContain(column);
+      }
+    }
+  });
+
+  it("takes the metro station from Plektan", () => {
+    const { item, view } = base.find((entry) => mapProperty(entry.item, entry.view, RATES).kind === "row")!;
+    expect(mapProperty({ ...item, subway_station: " Мінська " }, view, RATES)).toMatchObject({ row: { metro: "Мінська" } });
+    expect(mapProperty({ ...item, subway_station: null }, view, RATES)).toMatchObject({ row: { metro: null } });
+  });
+
   it("never returns is_exclusive, so a sync leaves the flag of an existing row alone", () => {
     for (const set of [base, next]) {
       for (const { item, view } of set) {

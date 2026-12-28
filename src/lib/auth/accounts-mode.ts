@@ -2,9 +2,8 @@ import { z } from "zod";
 
 /**
  * Are visitor accounts (Google sign-in, spec 019) on? `NEXT_PUBLIC_ACCOUNTS=google|off`. Empty: `google` on the
- * demo driver (nothing to set up), `off` on `supabase` until the Google provider is configured. This module is pure
- * and client-safe; the server reads the env and the driver in `accounts.ts` and passes the result down (a client
- * component can't read `DATA_DRIVER`).
+ * SQLite demo (nothing to set up), otherwise `off`. This module is pure and client-safe; the server reads the env in
+ * `accounts.ts` and passes the result down.
  */
 export const ACCOUNTS_MODES = ["google", "off"] as const;
 export type AccountsMode = (typeof ACCOUNTS_MODES)[number];

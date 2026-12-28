@@ -4,7 +4,6 @@ import { TriangleAlert } from "lucide-react";
 
 import { BLOG_PAGE } from "@/constants/blog";
 import { RetryButton } from "@/features/home/retry-button";
-import { hasPublicData } from "@/lib/data-driver";
 import { getPublishedPosts } from "@/lib/db/posts";
 import type { PostPage } from "@/lib/db/posts";
 import { BlogCard } from "./blog-card";
@@ -23,7 +22,6 @@ type ResultsState =
 const CARD_SIZES = "(min-width: 1152px) 22rem, (min-width: 640px) 50vw, 100vw";
 
 const load = async (state: BlogState): Promise<ResultsState> => {
-  if (!hasPublicData()) return { kind: "empty" };
   try {
     const page = await getPublishedPosts({ category: state.category, page: state.page });
     if (page.posts.length > 0) return { kind: "ready", page };

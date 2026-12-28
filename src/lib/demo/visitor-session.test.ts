@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { signDemoSession, verifyDemoSession } from "./session";
 import { signToken } from "./signed-token";
 import { DEMO_VISITOR, DEMO_VISITOR_MAX_AGE_S, signVisitorSession, verifyVisitorSession } from "./visitor-session";
 
@@ -37,17 +36,10 @@ describe("demo visitor session", () => {
     for (const token of [undefined, null, "", "abc", "a.b.c", "e30.e30"]) expect(await verifyVisitorSession(token)).toBeNull();
   });
 
-  it("a visitor token never verifies as an admin one, and the other way round", async () => {
-    expect(await verifyDemoSession(await signVisitorSession(visitor))).toBeNull();
-    expect(await verifyVisitorSession(await signDemoSession())).toBeNull();
-  });
-
-  it("even a visitor-shaped payload signed for the admin purpose is no visitor (and an admin-shaped one signed as a visitor is no admin)", async () => {
-    const wrongPurpose = await signToken("demo-admin", { role: "visitor", uid: visitor.userId, email: "a@b.c", name: "x", ver: 0 }, 60);
+  it("a token signed for another purpose is no visitor session", async () => {
+    const wrongPurpose = await signToken("other-purpose", { role: "visitor", uid: visitor.userId, email: "a@b.c", name: "x", ver: 0 }, 60);
     expect(await verifyVisitorSession(wrongPurpose)).toBeNull();
-    const adminShaped = await signToken("demo-visitor", { role: "admin" }, 60);
-    expect(await verifyDemoSession(adminShaped)).toBeNull();
-    expect(await verifyVisitorSession(adminShaped)).toBeNull();
+    expect(await verifyVisitorSession(await signToken("demo-visitor", { role: "admin" }, 60))).toBeNull();
   });
 
   it("a validly signed visitor token with a missing or wrong-typed field is no visitor", async () => {

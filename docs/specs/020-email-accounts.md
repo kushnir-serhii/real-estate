@@ -2,6 +2,8 @@
 
 **Status:** draft · **Depends on:** 019 · **Route(s):** `/sign-in`, `/sign-up`, `/forgot-password`, `/auth/confirm`, `/account`, `/account/reset-password`
 
+> **Needs a re-plan (2026-12-28):** written for Supabase Auth, which spec 022 removed. Visitors now sign in with Google only (024) and there is no mail service; if email + password accounts are ever needed, rewrite this spec on Payload `customers` + a mail service first.
+
 Optional: built only if visitors without a Google account (or stuck in in-app browsers) need sync. Not in the plan until then.
 
 ## Goal

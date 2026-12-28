@@ -6,20 +6,34 @@ import {
 } from "@/constants/assistant";
 import { BRAND } from "@/constants/brand";
 import { CONTACTS } from "@/constants/contacts";
-import { DEAL_LABELS, PROPERTY_TYPE_LABELS } from "@/features/properties/property-labels";
+import { AMENITY_LABELS, DEAL_LABELS, PROPERTY_TYPE_LABELS } from "@/features/properties/property-labels";
 import type { PublishedProperty } from "@/lib/db/properties";
+import { amenitiesOf } from "@/lib/db/property-amenities";
 import { formatPrice } from "@/lib/format/format-price";
 
 /** What the prompt needs from the property page the visitor is on (published only, resolved on the server). */
 export type PromptProperty = Pick<
   PublishedProperty,
-  "slug" | "title" | "deal" | "property_type" | "price_amount" | "currency" | "room_count" | "district"
+  | "slug"
+  | "title"
+  | "deal"
+  | "property_type"
+  | "price_amount"
+  | "currency"
+  | "room_count"
+  | "district"
+  | "microdistrict"
+  | "metro"
+  | "is_eoselya"
+  | "has_shelter"
+  | "has_backup_power"
 >;
 
 /** Site path of a property page. */
 export const propertyPath = (slug: string): string => `/catalog/${slug}`;
 
 const propertyContext = (property: PromptProperty): string => {
+  const amenities = amenitiesOf(property);
   const lines = [
     `Назва: ${property.title}`,
     `Ціна: ${formatPrice(property.price_amount, property.currency ?? "USD", property.deal)}`,
@@ -27,12 +41,15 @@ const propertyContext = (property: PromptProperty): string => {
     `Тип: ${PROPERTY_TYPE_LABELS[property.property_type]}`,
     ...(property.room_count !== null ? [`Кімнат: ${property.room_count}`] : []),
     ...(property.district ? [`Район: ${property.district}`] : []),
+    ...(property.microdistrict ? [`Мікрорайон: ${property.microdistrict}`] : []),
+    ...(property.metro ? [`Найближче метро: ${property.metro}`] : []),
+    ...(amenities.length ? [`Позначки: ${amenities.map((amenity) => AMENITY_LABELS[amenity]).join(", ")}`] : []),
     `Посилання: ${propertyPath(property.slug)}`,
   ];
   return [
     "Відвідувач зараз дивиться цей об'єкт нашого каталогу. Питання «цей об'єкт», «тут», «ця квартира» стосуються саме його. Використовуй лише ці дані; чого тут немає, того не знаєш.",
     ...lines.map((line) => `- ${line}`),
-    "Якщо відвідувач хоче схожі або інші варіанти, виклич search_properties із відповідними умовами (угода, тип, кімнати, бюджет, район).",
+    "Якщо відвідувач хоче схожі або інші варіанти, виклич search_properties із відповідними умовами (угода, тип, кімнати, бюджет, район чи метро, позначки).",
   ].join("\n");
 };
 
@@ -42,6 +59,7 @@ const SEARCH_TOOL_RULES = [
   "Не називай жодного об'єкта, ціни чи посилання, поки не отримав їх від search_properties. Згадуй лише ті об'єкти, які він повернув; не вигадуй і не доповнюй дані.",
   "Картки знайдених об'єктів і посилання на каталог відвідувач бачить у чаті сам: не вставляй у відповідь URL, яких не повертав інструмент, і не переписуй усі характеристики. Коротко прокоментуй результат і запропонуй уточнити умови.",
   "Бюджет передавай у тій валюті, яку назвав відвідувач (UAH, USD або EUR); без валюти питай або використовуй USD.",
+  "Позначки об'єктів (єОселя, укриття, резервне живлення) ставить агентство. Якщо позначки немає, це означає «невідомо», а не «ні»: запропонуй уточнити в менеджера. Щодо «єОселі» кажи, що остаточне рішення ухвалює банк.",
   "Якщо інструмент не знайшов нічого (total = 0), чесно скажи, що таких об'єктів зараз немає, і запропонуй змінити умови або залишити запит для менеджера.",
   "Якщо інструмент повернув помилку або district_ignored, не показуй технічних деталей: скажи, що район не знайдено серед наших, і запропонуй схожі з available_districts.",
 ] as const;

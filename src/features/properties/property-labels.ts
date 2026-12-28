@@ -1,3 +1,4 @@
+import type { Amenity } from "@/lib/db/property-amenities";
 import type {
   DEALS,
   HOUSING_CLASSES,
@@ -115,6 +116,12 @@ export const HOUSING_CLASS_LABELS: Record<(typeof HOUSING_CLASSES)[number], stri
   econom: "Економ",
   business: "Бізнес",
   elit: "Елітний",
+};
+
+export const AMENITY_LABELS: Record<Amenity, string> = {
+  eoselya: "єОселя",
+  shelter: "Укриття",
+  backup_power: "Резервне живлення",
 };
 
 /** Label for a stored text value (`prop_kind`, `repair`, …); unknown or empty values → null (row hidden). */

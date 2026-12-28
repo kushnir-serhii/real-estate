@@ -7,9 +7,8 @@ import { NEW_PROPERTIES } from "@/constants/home";
 import { PropertyCard } from "@/features/properties/property-card";
 import { getPublishedProperties, propertyFiltersSchema } from "@/lib/db/properties";
 import type { PublishedProperty } from "@/lib/db/properties";
-import { hasPublicData } from "@/lib/data-driver";
 import { FeaturedGrid } from "./featured-grid";
-import { PropertiesEmpty, PropertiesError } from "./property-states";
+import { PropertiesError } from "./property-states";
 
 const PER_DEAL = 3;
 
@@ -17,7 +16,6 @@ type Deal = (typeof NEW_PROPERTIES.tabs)[number]["deal"];
 type State = { kind: "ready"; items: PublishedProperty[] } | { kind: "empty" } | { kind: "error" };
 
 const load = async (deal: Deal): Promise<State> => {
-  if (!hasPublicData()) return { kind: "empty" };
   try {
     const page = await getPublishedProperties(propertyFiltersSchema.parse({ deal, sort: "newest" }));
     const items = page.items.slice(0, PER_DEAL);
@@ -56,8 +54,6 @@ const PanelBody = ({ state }: { state: State }) => {
  */
 export const NewProperties = async () => {
   const states = await Promise.all(NEW_PROPERTIES.tabs.map((tab) => load(tab.deal)));
-  // No data at all (no DB): one empty block instead of three empty tabs.
-  if (!hasPublicData()) return <PropertiesEmpty />;
 
   return (
     <div className="deal-tabs flex flex-col gap-6">

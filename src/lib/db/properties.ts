@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getCacheScope, isDemoMode } from "@/lib/data-driver";
+import { getCacheScope } from "@/lib/data-driver";
 import { CACHE_TAGS, propertyTag } from "./cache-tags";
 import type { PropertiesDriver } from "./driver-types";
 import { buildPriceHistogram } from "./property-histogram";
@@ -12,6 +12,7 @@ import type {
   PropertyBySlug,
   PropertyFilters,
   PropertyPage,
+  PublishedPlaces,
   PublishedProperty,
   SimilarTo,
   SitemapProperty,
@@ -20,11 +21,9 @@ import type {
 // Filters, result types and constants live in `property-query.ts`; this facade keeps every import path stable.
 export * from "./property-query";
 
-/** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
+/** Loaded on demand, so importing this module doesn't start the CMS. */
 const loadDriver = async (): Promise<PropertiesDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/properties")).demoPropertiesDriver
-    : (await import("@/lib/db/supabase/properties")).supabasePropertiesDriver;
+  (await import("./payload/properties")).payloadPropertiesDriver;
 
 // The cache scope (driver, plus a per-process epoch on demo) is part of every cache key: a cache written by one driver, or by an earlier demo process, is never read.
 
@@ -105,11 +104,11 @@ export const getExclusiveProperties = (limit: number = EXCLUSIVE_LIMIT): Promise
     { tags: [CACHE_TAGS.properties] },
   )(limit);
 
-/** Distinct districts of published properties, sorted for Ukrainian. Cached under `properties`. */
-export const getPublishedDistricts = (): Promise<string[]> =>
+/** Districts, neighbourhoods and metro stations of published properties, sorted for Ukrainian. Cached under `properties`. */
+export const getPublishedPlaces = (): Promise<PublishedPlaces> =>
   unstable_cache(
-    async () => (await loadDriver()).fetchPublishedDistricts(),
-    ["published-districts", getCacheScope()],
+    async () => (await loadDriver()).fetchPublishedPlaces(),
+    ["published-places", getCacheScope()],
     { tags: [CACHE_TAGS.properties] },
   )();
 

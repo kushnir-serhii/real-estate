@@ -9,7 +9,7 @@ import { SEED_PHOTO_FILES } from "./photos";
 const seed = buildDemoSeed(Date.parse("2026-11-05T12:00:00Z"));
 const published = seed.properties.filter((p) => p.status === "published");
 
-/** Same rule as `fetchSimilarProperties` in the demo driver: same deal + type, price_usd within ±30%, not itself, at most SIMILAR_LIMIT. */
+/** Same rule as `fetchSimilarProperties` of the properties driver: same deal + type, price_usd within ±30%, not itself, at most SIMILAR_LIMIT. */
 const similarCount = (target: (typeof published)[number]): number => {
   const price = target.price_usd;
   const low = price === null ? null : Math.floor(price * (1 - SIMILAR_PRICE_RANGE));

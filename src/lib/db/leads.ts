@@ -1,12 +1,9 @@
 import "server-only";
 import { z } from "zod";
 import type { LeadsDriver } from "./driver-types";
-import { isDemoMode } from "@/lib/data-driver";
-import type { Database } from "@/lib/supabase/database.types";
+import type { Deal, DeliveryStatus, LeadKind, PropertySource, PropertyType } from "./rows";
 
-type Enums = Database["public"]["Enums"];
-
-export const LEAD_KINDS = ["property_request", "general", "ai"] as const satisfies readonly Enums["lead_kind"][];
+export const LEAD_KINDS = ["property_request", "general", "ai"] as const satisfies readonly LeadKind[];
 
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) =>
@@ -33,25 +30,21 @@ export type CreateLeadInput = z.input<typeof createLeadSchema>;
 export type ParsedLead = z.output<typeof createLeadSchema>;
 export type CreateLeadResult = { id: string; created: boolean };
 
-/** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
+/** Loaded on demand, so importing this module doesn't start the CMS. */
 const loadDriver = async (): Promise<LeadsDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/leads")).demoLeadsDriver
-    : (await import("@/lib/db/supabase/leads")).supabaseLeadsDriver;
+  (await import("./payload/leads")).payloadLeadsDriver;
 
 /**
- * Saves a lead (service role). Idempotent on `client_request_id`: a repeat call returns the
+ * Saves a lead (server code only). Idempotent on `client_request_id`: a repeat call returns the
  * existing lead with `created: false`. Never logs personal data.
  */
 export const createLead = async (input: CreateLeadInput): Promise<CreateLeadResult> =>
   (await loadDriver()).insertLead(createLeadSchema.parse(input));
 
-type DeliveryStatus = Enums["delivery_status"];
-
 /** A lead with the property data delivery needs (Plektan mapping, Telegram text). */
 export type LeadForDelivery = {
   id: string;
-  kind: Enums["lead_kind"];
+  kind: LeadKind;
   name: string;
   phone: string;
   email: string | null;
@@ -65,15 +58,15 @@ export type LeadForDelivery = {
   property: {
     slug: string;
     title: string;
-    source: Enums["property_source"];
+    source: PropertySource;
     external_id: string | null;
-    deal: Enums["deal"];
-    property_type: Enums["property_type"];
+    deal: Deal;
+    property_type: PropertyType;
     prop_kind: string | null;
   } | null;
 };
 
-/** Service role. Returns null when the lead doesn't exist. */
+/** Returns null when the lead doesn't exist. */
 export const getLeadForDelivery = async (id: string): Promise<LeadForDelivery | null> =>
   (await loadDriver()).fetchLeadForDelivery(id);
 

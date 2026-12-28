@@ -6,7 +6,6 @@ import { PropertyCard } from "@/features/properties/property-card";
 import { RetryButton } from "@/features/home/retry-button";
 import { getPublishedProperties } from "@/lib/db/properties";
 import type { PropertyFilters, PropertyPage } from "@/lib/db/properties";
-import { hasPublicData } from "@/lib/data-driver";
 import { CatalogEmpty } from "./catalog-empty";
 import { CatalogGrid } from "./catalog-grid";
 import { CatalogPagination } from "./catalog-pagination";
@@ -25,7 +24,6 @@ type ResultsState =
 const CARD_SIZES = "(min-width: 1536px) 22rem, (min-width: 1024px) calc(50vw - 12rem), (min-width: 640px) 50vw, 100vw";
 
 const load = async (filters: PropertyFilters): Promise<ResultsState> => {
-  if (!hasPublicData()) return { kind: "empty" };
   try {
     const page = await getPublishedProperties(filters);
     if (page.items.length > 0) return { kind: "ready", page };

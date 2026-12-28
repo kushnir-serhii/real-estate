@@ -1,8 +1,11 @@
 import { CONTACTS } from "@/constants/contacts";
 import type { PublishedProperty } from "@/lib/db/properties";
+import type { Amenity } from "@/lib/db/property-amenities";
+import { amenitiesOf } from "@/lib/db/property-amenities";
 import { formatPrice } from "@/lib/format/format-price";
 import { toTel } from "@/lib/format/to-tel";
 import {
+  AMENITY_LABELS,
   HOUSING_CLASS_LABELS,
   labelOf,
   PROP_KIND_LABELS,
@@ -51,6 +54,8 @@ const floorText = (p: PublishedProperty): FactRow | null => {
   return null;
 };
 
+const AMENITY_VALUES: Record<Amenity, string> = { eoselya: "Підходить", shelter: "Є", backup_power: "Є" };
+
 /** Key facts as label/value rows; only rows with a value. */
 export const factRows = (p: PublishedProperty): FactRow[] => {
   const isPlot = p.property_type === "plot";
@@ -65,10 +70,13 @@ export const factRows = (p: PublishedProperty): FactRow[] => {
     !isPlot && p.area_kitchen !== null ? { label: "Кухня", value: squareMeters(p.area_kitchen) } : null,
     p.area_lot !== null ? { label: "Ділянка", value: `${numberFormat.format(p.area_lot)} сот.` } : null,
     isPlot ? null : floorText(p),
+    withValue("Мікрорайон", p.microdistrict),
+    withValue("Метро", p.metro),
     withValue("Ремонт", labelOf(REPAIR_LABELS, p.repair)),
     withValue("Стіни", labelOf(WALL_MATERIAL_LABELS, p.wall_material)),
     withValue("Клас житла", labelOf(HOUSING_CLASS_LABELS, p.housing_class)),
     p.is_newbuilding ? { label: "Новобудова", value: "Так" } : null,
+    ...amenitiesOf(p).map((amenity) => ({ label: AMENITY_LABELS[amenity], value: AMENITY_VALUES[amenity] })),
   ];
   return rows.filter((row): row is FactRow => row !== null);
 };

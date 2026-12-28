@@ -1,8 +1,17 @@
 import "server-only";
+import { z } from "zod";
 import { CACHE_TAGS, propertyTag } from "@/lib/db/cache-tags";
 import { DEALS, PROP_KINDS_BY_PROPERTY, PROPERTY_TYPES } from "@/lib/db/property-values";
+import type { SyncDriver } from "@/lib/db/driver-types";
 import { getSettings } from "@/lib/db/settings";
 import type { ExchangeRates } from "@/lib/db/settings";
+import {
+  getSyncDriver,
+  type ExistingSyncAgent,
+  type ExistingSyncProperty,
+  type SyncPropertyInsert,
+  type SyncPropertyPatch,
+} from "@/lib/db/sync";
 import { geocode, isGeocodeError, resetGeocoder } from "@/lib/geocode";
 import {
   getContactPersons,
@@ -13,11 +22,10 @@ import {
   type PlektanListItem,
   type PlektanSearchParams,
 } from "@/lib/plektan";
-import { createAdminClient } from "@/lib/supabase/admin";
-import type { TablesInsert, TablesUpdate } from "@/lib/supabase/database.types";
+import { syncAgentPhotos } from "./agent-photos";
 import { createSlug, mapProperty, parseKyivDateTime } from "./map-property";
+import { createPhotoStats, type PhotoStats } from "./photo-download";
 import { createSyncCursor } from "./sync-cursor";
-import { createPhotoStats, syncAgentPhotos, syncPropertyPhotos, type PhotoStats } from "./sync-photos";
 
 export type SyncMode = "full" | "incremental";
 
@@ -58,38 +66,7 @@ export type SyncResult =
   | { status: "skipped"; reason: string }
   | { status: "done"; summary: SyncSummary; tags: string[] };
 
-type Admin = ReturnType<typeof createAdminClient>;
-type PropertyInsert = TablesInsert<"properties">;
-type PropertyUpdate = TablesUpdate<"properties">;
-
-type ExistingProperty = {
-  id: string;
-  external_id: string | null;
-  slug: string;
-  status: "published" | "hidden";
-  source_updated_at: string | null;
-  published_at: string | null;
-  agent_id: string | null;
-  locality: string | null;
-  district: string | null;
-  street: string | null;
-  house: string | null;
-  lat: number | null;
-  lng: number | null;
-};
-
-type ExistingAgent = {
-  id: string;
-  external_id: string | null;
-  name: string;
-  phones: string[];
-  email: string | null;
-  is_active: boolean;
-};
-
-const PAGE = 1000;
 const CHUNK = 100;
-const UNIQUE_VIOLATION = "23505";
 
 const chunks = <T>(items: readonly T[], size: number): T[][] => {
   const out: T[][] = [];
@@ -97,30 +74,11 @@ const chunks = <T>(items: readonly T[], size: number): T[][] => {
   return out;
 };
 
-const fail = (what: string, error: { message: string }): never => {
-  throw new Error(`sync: ${what} failed: ${error.message}`);
-};
-
 const sameInstant = (a: string | null, b: string | null): boolean =>
   a !== null && b !== null && new Date(a).getTime() === new Date(b).getTime();
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((value, index) => value === b[index]);
-
-const loadExistingProperties = async (admin: Admin): Promise<Map<string, ExistingProperty>> => {
-  const out = new Map<string, ExistingProperty>();
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await admin
-      .from("properties")
-      .select("id, external_id, slug, status, source_updated_at, published_at, agent_id, locality, district, street, house, lat, lng")
-      .eq("source", "plektan")
-      .order("id")
-      .range(from, from + PAGE - 1);
-    if (error) return fail("loading properties", error);
-    for (const row of data) if (row.external_id !== null) out.set(row.external_id, row);
-    if (data.length < PAGE) return out;
-  }
-};
 
 // ---- coordinates ---------------------------------------------------------------
 
@@ -183,14 +141,9 @@ type AgentsOutcome = {
   deactivated: number;
 };
 
-const syncAgents = async (admin: Admin, persons: PlektanContactPerson[]): Promise<AgentsOutcome> => {
-  const { data, error } = await admin
-    .from("agents")
-    .select("id, external_id, name, phones, email, is_active")
-    .eq("source", "plektan");
-  if (error) return fail("loading agents", error);
-  const existing = new Map<string, ExistingAgent>();
-  for (const row of data) if (row.external_id !== null) existing.set(row.external_id, row);
+const syncAgents = async (store: SyncDriver, persons: PlektanContactPerson[]): Promise<AgentsOutcome> => {
+  const existing = new Map<string, ExistingSyncAgent>();
+  for (const row of await store.fetchAgents()) if (row.external_id !== null) existing.set(row.external_id, row);
 
   const idByExternalId = new Map<string, string>();
   let added = 0;
@@ -200,21 +153,15 @@ const syncAgents = async (admin: Admin, persons: PlektanContactPerson[]): Promis
   for (const person of persons) {
     seen.add(person.user_id);
     const name = person.name?.trim() || "Без імені";
-    const email = person.email?.trim() || null;
+    // The CMS refuses a malformed address, and one bad agent card must not stop the sync.
+    const email = z.email().safeParse(person.email?.trim()).data ?? null;
     const current = existing.get(person.user_id);
 
     if (current === undefined) {
-      const insert: TablesInsert<"agents"> = {
-        source: "plektan",
-        external_id: person.user_id,
-        name,
-        phones: person.phones,
-        email,
-        is_active: true,
-      };
-      const { data: created, error: insertError } = await admin.from("agents").insert(insert).select("id").single();
-      if (insertError) return fail("inserting an agent", insertError);
-      idByExternalId.set(person.user_id, created.id);
+      idByExternalId.set(
+        person.user_id,
+        await store.insertAgent(person.user_id, { name, phones: person.phones, email, is_active: true }),
+      );
       added += 1;
       continue;
     }
@@ -227,22 +174,12 @@ const syncAgents = async (admin: Admin, persons: PlektanContactPerson[]): Promis
       !current.is_active;
     if (!changed) continue;
     // photo_url is left as is: photos are copied by the photo step.
-    const { error: updateError } = await admin
-      .from("agents")
-      .update({ name, phones: person.phones, email, is_active: true })
-      .eq("id", current.id);
-    if (updateError) return fail("updating an agent", updateError);
+    await store.updateAgent(current.id, { name, phones: person.phones, email, is_active: true });
     updated += 1;
   }
 
   const gone = [...existing.values()].filter((agent) => agent.is_active && !seen.has(agent.external_id ?? ""));
-  for (const group of chunks(gone, CHUNK)) {
-    const { error: offError } = await admin
-      .from("agents")
-      .update({ is_active: false })
-      .in("id", group.map((agent) => agent.id));
-    if (offError) return fail("deactivating agents", offError);
-  }
+  for (const group of chunks(gone, CHUNK)) await store.deactivateAgents(group.map((agent) => agent.id));
 
   return { idByExternalId, added, updated, deactivated: gone.length };
 };
@@ -284,17 +221,15 @@ const searchEverything = async (afterDate: string | null): Promise<Map<string, P
 // ---- the run -----------------------------------------------------------------
 
 const insertWithSlug = async (
-  admin: Admin,
-  base: Omit<PropertyInsert, "slug">,
-  title: string,
+  store: SyncDriver,
+  row: SyncPropertyInsert,
 ): Promise<{ id: string; slug: string }> => {
-  for (let attempt = 0; ; attempt += 1) {
-    const slug = createSlug(title);
-    const { data, error } = await admin.from("properties").insert({ ...base, slug }).select("id, slug").single();
-    if (!error) return data;
-    // A taken slug is retried once with a new suffix; anything else is a real error.
-    if (error.code !== UNIQUE_VIOLATION || attempt >= 1) return fail("inserting a property", error);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    // A taken slug is retried once with a new suffix.
+    const result = await store.insertProperty(row, createSlug(row.title));
+    if (result.ok) return result;
   }
+  throw new Error("sync: inserting a property failed: the address is taken");
 };
 
 export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
@@ -308,7 +243,7 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
     return { status: "skipped", reason: `properties_source is ${settings.properties_source}` };
   }
 
-  const admin = createAdminClient();
+  const store = await getSyncDriver();
   const rates: ExchangeRates = settings.exchange_rates;
   const warnings: string[] = [];
   const geoStats: GeocodeStats = { calls: 0, found: 0, failed: 0 };
@@ -321,10 +256,10 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
   const items = await searchEverything(mode === "incremental" ? settings.sync_cursor : null);
   log(`sync (${mode}): Plektan returned ${items.size} items`);
 
-  const agents = await syncAgents(admin, persons);
+  const agents = await syncAgents(store, persons);
   const photoStats = createPhotoStats();
   const agentPhotosChanged = await syncAgentPhotos(
-    admin,
+    store,
     persons.flatMap((person) => {
       const id = agents.idByExternalId.get(person.user_id);
       return id === undefined ? [] : [{ id, url: person.url_small }];
@@ -332,7 +267,8 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
     photoStats,
     log,
   );
-  const existing = await loadExistingProperties(admin);
+  const existing = new Map<string, ExistingSyncProperty>();
+  for (const row of await store.fetchProperties()) if (row.external_id !== null) existing.set(row.external_id, row);
   const publishedBefore = [...existing.values()].filter((row) => row.status === "published").length;
 
   const nowIso = runStart.toISOString();
@@ -346,13 +282,9 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
   let skipped = 0;
   let failed = 0;
 
-  const hideRows = async (rows: ExistingProperty[]): Promise<void> => {
+  const hideRows = async (rows: ExistingSyncProperty[]): Promise<void> => {
     for (const group of chunks(rows, CHUNK)) {
-      const { error } = await admin
-        .from("properties")
-        .update({ status: "hidden" })
-        .in("id", group.map((row) => row.id));
-      if (error) return fail("hiding properties", error);
+      await store.hideProperties(group.map((row) => row.id));
       for (const row of group) {
         changedSlugs.add(row.slug);
         hiddenIds.add(row.id);
@@ -403,34 +335,29 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
       const coords = await resolveCoords(address, current ?? null, geoStats, item.adid, log);
 
       if (current === undefined) {
-        const created = await insertWithSlug(
-          admin,
-          {
-            ...mapped.row,
-            ...(coords.patch ?? {}),
-            status: "published",
-            published_at: nowIso,
-            synced_at: nowIso,
-            agent_id: agentId,
-          },
-          mapped.row.title,
-        );
+        const created = await insertWithSlug(store, {
+          ...mapped.row,
+          ...(coords.patch ?? {}),
+          status: "published",
+          published_at: nowIso,
+          synced_at: nowIso,
+          agent_id: agentId,
+        });
         added += 1;
         changedSlugs.add(created.slug);
-        const photos = await syncPropertyPhotos(admin, created.id, photoSources, photoStats, log);
+        const photos = await store.syncPropertyPhotos({ propertyId: created.id, sources: photoSources, stats: photoStats, log });
         if (photos.failed > 0 || coords.transient) {
           // No source_updated_at = "photos / coordinates incomplete": the next run views it again and retries.
-          const { error } = await admin.from("properties").update({ source_updated_at: null }).eq("id", created.id);
-          if (error) return fail("marking a property for a photo retry", error);
+          await store.updateProperty(created.id, { source_updated_at: null });
         }
         continue;
       }
 
       // Photos first, so a failure can withhold source_updated_at in the same write.
-      const photos = await syncPropertyPhotos(admin, current.id, photoSources, photoStats, log);
+      const photos = await store.syncPropertyPhotos({ propertyId: current.id, sources: photoSources, stats: photoStats, log });
 
       // Existing row: slug, published_at (when set) and seo_* are never overwritten; lat/lng only by the geocoder above.
-      const patch: PropertyUpdate = {
+      const patch: SyncPropertyPatch = {
         ...mapped.row,
         ...(coords.patch ?? {}),
         ...(photos.failed > 0 || coords.transient ? { source_updated_at: null } : {}),
@@ -439,8 +366,7 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
         ...(current.published_at === null ? { published_at: nowIso } : {}),
         ...(agentId === null ? {} : { agent_id: agentId }),
       };
-      const { error } = await admin.from("properties").update(patch).eq("id", current.id);
-      if (error) return fail("updating a property", error);
+      await store.updateProperty(current.id, patch);
       updated += 1;
       changedSlugs.add(current.slug);
     } catch (error) {
@@ -478,20 +404,16 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
     if (handled.has(row.external_id) || hiddenIds.has(row.id)) continue;
     try {
       const card = await view({ adid: row.external_id });
-      const photos = await syncPropertyPhotos(admin, row.id, card.media.map((media) => media.src), photoStats, log);
+      const sources = card.media.map((media) => media.src);
+      const photos = await store.syncPropertyPhotos({ propertyId: row.id, sources, stats: photoStats, log });
       if (photos.changed) changedSlugs.add(row.slug);
       const coords = await resolveCoords(row, row, geoStats, row.external_id, log);
       if (coords.patch !== null) {
-        const { error } = await admin.from("properties").update(coords.patch).eq("id", row.id);
-        if (error) return fail("saving coordinates", error);
+        await store.updateProperty(row.id, coords.patch);
         changedSlugs.add(row.slug);
       }
       if (photos.failed === 0 && !coords.transient) {
-        const { error } = await admin
-          .from("properties")
-          .update({ source_updated_at: parseKyivDateTime(card.date_mod) })
-          .eq("id", row.id);
-        if (error) return fail("finishing a photo retry", error);
+        await store.updateProperty(row.id, { source_updated_at: parseKyivDateTime(card.date_mod) });
       }
     } catch (error) {
       // Not counted as a failed item: a property gone from Plektan would otherwise block the cursor forever.
@@ -508,11 +430,7 @@ export const runSync = async (options: RunSyncOptions): Promise<SyncResult> => {
   if (failed > 0) {
     warnings.push(`${failed} item(s) failed; the cursor was not advanced`);
   } else {
-    const { error } = await admin
-      .from("settings")
-      .update({ last_sync_at: now().toISOString(), sync_cursor: createSyncCursor(runStart) })
-      .eq("id", true);
-    if (error) return fail("writing the cursor", error);
+    await store.saveSyncState({ last_sync_at: now().toISOString(), sync_cursor: createSyncCursor(runStart) });
   }
 
   const summary: SyncSummary = {

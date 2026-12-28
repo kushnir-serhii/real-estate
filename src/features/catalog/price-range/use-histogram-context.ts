@@ -4,7 +4,18 @@ import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
 /** The filters that shape the histogram; price, currency, sort and page never do. */
-const CONTEXT_KEYS = ["deal", "property_type", "prop_kind", "rooms", "district", "area_from", "area_to"] as const;
+const CONTEXT_KEYS = [
+  "deal",
+  "property_type",
+  "prop_kind",
+  "rooms",
+  "amenities",
+  "district",
+  "microdistrict",
+  "metro",
+  "area_from",
+  "area_to",
+] as const;
 
 const contextQuery = (data: FormData): string => {
   const query = new URLSearchParams();

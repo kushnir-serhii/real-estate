@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resolveAccountsMode } from "./accounts-mode";
 
 describe("resolveAccountsMode", () => {
-  it("empty: on in the demo driver, off on supabase until it is set", () => {
+  it("empty: on in the demo, off otherwise", () => {
     expect(resolveAccountsMode(undefined, true)).toBe("google");
     expect(resolveAccountsMode("", true)).toBe("google");
     expect(resolveAccountsMode("  ", true)).toBe("google");

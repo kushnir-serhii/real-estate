@@ -1,15 +1,13 @@
 import { z } from "zod";
 
 import type { LeadForDelivery } from "@/lib/db/leads";
-import type { Database } from "@/lib/supabase/database.types";
+import type { Deal } from "@/lib/db/rows";
 import { PROP_KINDS_BY_PROPERTY, PROPERTY_TYPES } from "@/lib/db/property-values";
 import type { PlektanAddAdvertParams } from "@/lib/plektan";
 import { PROPERTY_TYPE_LABELS } from "@/features/properties/property-labels";
 import { aiWishLines, aiWishesSchema } from "./ai-wishes";
 
 /** Pure builders: what goes to Plektan and to Telegram for a lead. No I/O, no personal data in logs. */
-
-type Enums = Database["public"]["Enums"];
 
 const DEFAULT_SITE_URL = "http://localhost:3000";
 /** A general request without a property type is sent as a flat: the most common wish. */
@@ -50,7 +48,7 @@ export const propertyUrl = (slug: string, siteUrl?: string): string => {
 
 export const adminLeadUrl = (id: string, siteUrl?: string): string => {
   const base = (siteUrl ?? "").trim() || DEFAULT_SITE_URL;
-  return `${base.replace(/\/+$/, "")}/admin/leads/${id}`;
+  return `${base.replace(/\/+$/, "")}/admin/collections/leads/${id}`;
 };
 
 const link = (url: string, title: string): string =>
@@ -134,7 +132,7 @@ export const buildAdvertInfo = (lead: LeadForDelivery, siteUrl?: string): string
   return lines.join("\n");
 };
 
-const requestDealFor = (deal: Enums["deal"]): "buy" | "hire_long" | "hire_day" => {
+const requestDealFor = (deal: Deal): "buy" | "hire_long" | "hire_day" => {
   switch (deal) {
     case "sell":
       return "buy";

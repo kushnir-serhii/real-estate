@@ -33,7 +33,8 @@ Every task gets one spec file in [specs/](specs/). Every spec is split into **sl
 
 ## Safety rules (every agent)
 
-- Never run anything against remote Supabase, Cloudflare, Plektan, Telegram or the LLM with real keys; no deploys, no `supabase db push`. The demo driver (mock data in memory) and fixture modes are the default; a local Supabase (Docker) is optional, only to test the `supabase` driver. The user applies migrations and deploys.
+- Never run anything against the production Postgres (HostPro), Cloudflare, Plektan, Telegram or the LLM with real keys, and no deploys. The SQLite demo and fixture modes are the default. The Neon development database may be used for migrations and seed in development.
+- Migrations go into `src/migrations/`. In production they are applied by the user's deploy, never by an agent.
 - Never commit `.env*` (except `.env.example`) or `.dev.vars`. A new env var goes into `.env.example` with a comment.
 - Never edit an applied migration; add a new one.
 - A new migration, account or key also goes into [setup.md](setup.md), so the user can connect everything later.
@@ -67,21 +68,29 @@ Arguments: none (next slice from the plan) · `005` (next open slice of that spe
    pnpm lint
    pnpm build
    ```
-   For UI slices also check 375px width and every state in the slice. For schema slices check that every new table has RLS and the types were regenerated. Send problems back to the agent with specifics; after two rounds, report what still fails.
+   For UI slices also check 375px width and every state in the slice. For schema slices check that every new collection states its `access`, the migration is committed and the types were regenerated. Send problems back to the agent with specifics; after two rounds, report what still fails.
 6. **Record.** In the spec: mark the criteria and the slice `[x]`, add one **Log** row (date, slice, result, files touched), add new **Open questions** and **External needs**. Update the status in the spec header and in [roadmap.md](roadmap.md).
 7. **Commit and go on.** Work on a branch per spec (`spec/<NNN>-<slug>`). Create it from the **previous spec's branch** (the last spec built), not from `main`, so it already has the work that isn't merged yet; only the first spec branches from `main`. In `parallel` mode every spec of the batch branches from that same previous branch. Commit the slice (`feat: <spec #> slice <n> — <summary>`) and start the next `[ ]` slice at step 3, without stopping.
 8. **UI check (end of spec, Playwright).** After the last slice of a spec that changes UI:
    ```sh
    SPEC=<spec #> ROUTES=<route>,<route> pnpm ui-check
    ```
-   Routes go without the leading slash (`catalog,catalog/some-slug`; `root` is `/`). Every route is opened at 375px and 1280px. It runs on the demo driver (no `.env.local`, no Docker, no keys), fails on console or page errors, on requests to any host other than `localhost` and on horizontal scroll, and saves full-page screenshots to `e2e/screenshots/<spec #>/` (git-ignored). Look at every screenshot against the spec and [conventions.md](conventions.md). Fix what's wrong like a slice (commit `fix: <spec #> — <summary>`), then run it again.
+   Routes go without the leading slash (`catalog,catalog/some-slug`; `root` is `/`). Every route is opened at 375px and 1280px. It runs on the SQLite demo (no `DATABASE_URL`, no Docker, no keys), fails on console or page errors, on requests to any host other than `localhost` and on horizontal scroll, and saves full-page screenshots to `e2e/screenshots/<spec #>/` (git-ignored). Look at every screenshot against the spec and [conventions.md](conventions.md). Fix what's wrong like a slice (commit `fix: <spec #> — <summary>`), then run it again.
 9. **Report once, when the spec is done** (or blocked): what was built per slice, the commits, open questions, external needs (keys, accounts, migrations to apply), what to look at, and what comes next. You merge the branch (PR) into `main`.
 
 Scope changes go into the spec first, then into the code.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every PR and on `main`, without secrets: `pnpm audit --prod`; typecheck, lint, tests, the Worker build and `pnpm smoke` on it; and the migrations, RLS and driver contract tests on a throwaway local Supabase (locally those tests are skipped without Docker). Merge only when it is green.
+`.github/workflows/ci.yml` runs on every PR, on `main`, weekly and by hand, without secrets. Merge only when it is green.
+
+| Job | What it does |
+| --- | --- |
+| `audit` | `pnpm audit --prod` (must be clean); the full audit is report-only |
+| `check` | typecheck, lint, tests, `pnpm build`, then `pnpm start` and `pnpm smoke` (the SQLite demo) |
+| `database` | on a throwaway Postgres service container: `pnpm payload migrate`, `pnpm payload:seed`, the driver contract tests (`PAYLOAD_CONTRACT_DB=postgres`; locally they run on SQLite) |
+
+`.github/workflows/sync.yml` («Scheduled jobs») is not a check: it calls the app's `/api/cron/*` routes (see [setup.md](setup.md)).
 
 ## Other commands you can give
 
@@ -97,5 +106,5 @@ Scope changes go into the spec first, then into the code.
 - Follows [conventions.md](conventions.md).
 - Every UI state is designed: loading (skeleton), empty, error with retry, long values, missing photo.
 - WCAG 2.1 AA: labels, visible focus, contrast, 44px touch targets.
-- New tables have RLS; secrets stay on the server; external calls have a fixture mode and never lose a lead.
+- Every collection states its `access`; secrets stay on the server; external calls have a fixture mode and never lose a lead.
 - Whatever needs the user (keys, accounts, migrations to apply, client decisions) is listed under **External needs**.

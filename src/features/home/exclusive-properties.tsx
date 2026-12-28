@@ -4,13 +4,11 @@ import { EXCLUSIVE } from "@/constants/home";
 import { PropertyCard } from "@/features/properties/property-card";
 import { getExclusiveProperties } from "@/lib/db/properties";
 import type { PublishedProperty } from "@/lib/db/properties";
-import { hasPublicData } from "@/lib/data-driver";
 import { PropertiesEmpty, PropertiesError } from "./property-states";
 
 type State = { kind: "ready"; items: PublishedProperty[] } | { kind: "empty" } | { kind: "error" };
 
 const load = async (): Promise<State> => {
-  if (!hasPublicData()) return { kind: "empty" };
   try {
     const items = await getExclusiveProperties(EXCLUSIVE.count);
     return items.length > 0 ? { kind: "ready", items } : { kind: "empty" };

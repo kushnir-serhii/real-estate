@@ -20,7 +20,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
-    // demo driver: no Supabase, no keys, no network; the check must pass offline
-    env: { DATA_DRIVER: 'demo', SEO_ALLOW_LOCALHOST: '1' },
+    // The SQLite demo (no keys, no network: the check must pass offline) unless `DATABASE_URL` is set in the shell.
+    env: { DATABASE_URL: process.env.DATABASE_URL ?? '', SEO_ALLOW_LOCALHOST: '1' },
   },
 })

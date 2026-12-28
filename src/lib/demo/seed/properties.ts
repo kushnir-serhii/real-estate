@@ -1,9 +1,8 @@
-import type { Database } from "@/lib/supabase/database.types";
+import type { PropertyRow } from "../../db/rows";
 import type { SeedAgentKey } from "./agents";
 
-type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
 
-/** A property row as the seed describes it: relative dates (days ago) and the agent as a short key; the store fills the rest. */
+/** A property row as the seed describes it: relative dates (days ago) and the agent as a short key; `buildDemoSeed` fills the rest. */
 export type SeedProperty = Pick<PropertyRow, "source" | "external_id" | "status" | "deal" | "property_type" | "prop_kind" | "price_amount" | "currency" | "area_total" | "area_life" | "area_kitchen" | "area_lot" | "room_count" | "storey" | "storeys" | "repair" | "wall_material" | "housing_class" | "is_newbuilding" | "locality" | "district" | "street" | "house" | "lat" | "lng" | "title" | "description" | "slug" | "raw" | "seo_title" | "seo_description"> & {
   agent: SeedAgentKey | null;
   publishedDaysAgo: number | null;
@@ -11,7 +10,7 @@ export type SeedProperty = Pick<PropertyRow, "source" | "external_id" | "status"
   hiddenDaysAgo: number | null;
 };
 
-/** Ported from supabase/seed.sql (including the listings that came from Plektan: source `plektan`). */
+/** The first listings (including the listings that came from Plektan: source `plektan`). */
 export const SEED_PROPERTIES: SeedProperty[] = [
   {
     source: "admin",

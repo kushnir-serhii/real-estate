@@ -1,6 +1,6 @@
 import type { Currency } from "./property-values";
 import type { ExchangeRates } from "./settings";
-import { createSlug } from "@/lib/sync/slugify";
+import { createSlug } from "../sync/slugify";
 
 /** Pure rules for admin writes (no I/O): the price columns derived from the form, and the slug rule. */
 

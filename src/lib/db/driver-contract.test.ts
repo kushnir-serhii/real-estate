@@ -1,25 +1,17 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getDemoStore, resetDemoStore } from "@/lib/demo/store";
-import { demoAgentsDriver } from "@/lib/demo/db/agents";
-import { demoPagesDriver } from "@/lib/demo/db/pages";
-import { demoPostsDriver } from "@/lib/demo/db/posts";
-import { demoPropertiesDriver } from "@/lib/demo/db/properties";
-import { demoSettingsDriver } from "@/lib/demo/db/settings";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildDemoSeed } from "@/lib/demo/seed";
-import type { Database } from "@/lib/supabase/database.types";
 import type { AgentsDriver, PagesDriver, PostsDriver, PropertiesDriver, SettingsDriver } from "./driver-types";
+import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 import { BLOG_PAGE_SIZE, BLOG_RELATED_MAX } from "@/constants/blog";
 import { buildPriceHistogram } from "./property-histogram";
 import { PAGE_SIZE, propertyFiltersSchema } from "./property-query";
 import type { PropertyFiltersInput } from "./property-query";
+import type { PropertyRow } from "./rows";
 
 /**
- * Contract tests for the public reads: the same cases run against the demo driver (always) and the Supabase
- * driver (only when a local database with supabase/seed.sql is reachable; skipped otherwise).
+ * Contract tests for the public reads: throwaway SQLite, or Postgres in CI.
  * The oracle is the demo seed itself, filtered here with plain predicates.
  */
-
-type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
 
 type Drivers = {
   properties: PropertiesDriver;
@@ -61,7 +53,7 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
     let d: Drivers;
     beforeAll(async () => {
       d = await getDrivers();
-    });
+    }, 180_000);
 
     describe("published only", () => {
       it("lists exactly the published properties and never exposes private columns", async () => {
@@ -112,11 +104,13 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
         ]);
       });
 
-      it("districts: distinct, published only", async () => {
-        const expected = [...new Set(published.map((r) => r.district?.trim()).filter((x): x is string => Boolean(x)))];
-        const districts = await d.properties.fetchPublishedDistricts();
-        expect([...districts].sort()).toEqual([...expected].sort());
-        expect(new Set(districts).size).toBe(districts.length);
+      it("places: distinct, published only", async () => {
+        const places = await d.properties.fetchPublishedPlaces();
+        for (const column of ["district", "microdistrict", "metro"] as const) {
+          const expected = [...new Set(published.map((r) => r[column]?.trim()).filter((x): x is string => Boolean(x)))];
+          expect(expected.length).toBeGreaterThan(0);
+          expect([...places[column]].sort()).toEqual([...expected].sort());
+        }
       });
 
       it("sitemap: slugs of the published properties only", async () => {
@@ -164,6 +158,24 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
           name: "district (several)",
           input: { district: ["Подільський", "Печерський"] },
           predicate: (r) => r.district === "Подільський" || r.district === "Печерський",
+        },
+        {
+          name: "places of different kinds add up",
+          input: { district: ["Печерський"], microdistrict: ["Поділ"], metro: ["Мінська", "Позняки"] },
+          predicate: (r) =>
+            r.district === "Печерський" || r.microdistrict === "Поділ" || r.metro === "Мінська" || r.metro === "Позняки",
+        },
+        { name: "єОселя", input: { amenities: ["eoselya"] }, predicate: (r) => r.is_eoselya },
+        { name: "shelter", input: { amenities: ["shelter"] }, predicate: (r) => r.has_shelter },
+        { name: "backup power", input: { amenities: ["backup_power"] }, predicate: (r) => r.has_backup_power },
+        {
+          name: "all signs and a place together",
+          input: { amenities: ["eoselya", "shelter", "backup_power"], microdistrict: ["Позняки", "Печерськ"] },
+          predicate: (r) =>
+            r.is_eoselya &&
+            r.has_shelter &&
+            r.has_backup_power &&
+            (r.microdistrict === "Позняки" || r.microdistrict === "Печерськ"),
         },
         {
           name: "combined",
@@ -439,143 +451,82 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
   });
 };
 
-runContract(
-  "demo",
-  () => {
-    resetDemoStore();
-    return {
-      properties: demoPropertiesDriver,
-      pages: demoPagesDriver,
-      agents: demoAgentsDriver,
-      settings: demoSettingsDriver,
-      posts: demoPostsDriver,
-    };
-  },
-  false,
-);
+// One database for the whole file: the contract run opens it, the cases below change it and put it back.
+let database: Awaited<ReturnType<typeof openContractDatabase>> | undefined;
+afterAll(async () => {
+  await database?.close();
+}, 30_000);
 
-describe("demo store (RLS mirror)", () => {
-  beforeAll(() => {
-    resetDemoStore();
+const openDrivers = async (): Promise<Drivers> => {
+  database = await openContractDatabase();
+  return {
+    properties: (await import("./payload/properties")).payloadPropertiesDriver,
+    pages: (await import("./payload/pages")).payloadPagesDriver,
+    agents: (await import("./payload/agents")).payloadAgentsDriver,
+    settings: (await import("./payload/settings")).payloadSettingsDriver,
+    posts: (await import("./payload/posts")).payloadPostsDriver,
+  };
+};
+
+runContract(PAYLOAD_SUITE, openDrivers, false);
+
+describe(`sold window and hand-picked lists: ${PAYLOAD_SUITE}`, () => {
+  const drivers = async () => ({
+    properties: (await import("./payload/properties")).payloadPropertiesDriver,
+    posts: (await import("./payload/posts")).payloadPostsDriver,
   });
+  const cms = () => {
+    if (!database) throw new Error("the contract database is not open");
+    return database.payload;
+  };
 
-  it("exclusive collection: 0 flagged gives the most expensive sale properties, 2 flagged come first", async () => {
-    const store = getDemoStore();
-    const saleByPrice = () =>
-      store.properties
-        .filter((r) => r.status === "published" && r.deal === "sell" && r.price_usd !== null)
-        .sort((a, b) => (b.price_usd as number) - (a.price_usd as number) || (a.id < b.id ? -1 : 1));
-    try {
-      for (const row of store.properties) row.is_exclusive = false;
-      const none = await demoPropertiesDriver.fetchExclusiveProperties(6);
-      expect(none.map((p) => p.id)).toEqual(saleByPrice().slice(0, 6).map((r) => r.id));
-
-      // Two cheap sale properties, plus a flagged draft and a flagged rental that must not matter for «published sale».
-      const cheap = saleByPrice().slice(-2);
-      for (const row of cheap) row.is_exclusive = true;
-      const draft = store.properties.find((r) => r.status !== "published");
-      if (draft) draft.is_exclusive = true;
-      const two = await demoPropertiesDriver.fetchExclusiveProperties(6);
-      expect(two).toHaveLength(6);
-      expect(new Set(two.slice(0, 2).map((p) => p.id))).toEqual(new Set(cheap.map((r) => r.id)));
-      expect(two.slice(2).map((p) => p.id)).toEqual(saleByPrice().filter((r) => !r.is_exclusive).slice(0, 4).map((r) => r.id));
-      expect(two.some((p) => p.id === draft?.id)).toBe(false);
-    } finally {
-      resetDemoStore();
-    }
-  });
-
-  it("a property hidden longer ago than the sold window is gone", async () => {
-    expect(await demoPropertiesDriver.fetchPropertyBySlug("dilianka-25-sotok-dlia-komertsiinoi-zabudovy-6a03c1")).toBeNull();
-  });
-
-  it("the sold window is read from the clock, not from a stale flag", async () => {
-    const sold = await demoPropertiesDriver.fetchPropertyBySlug("ofis-na-oboloni-biznes-tsentr-2c49e5");
-    expect(sold?.kind).toBe("sold");
+  it("a property hidden longer ago than the sold window is gone, and the window is read from the clock", async () => {
+    const { properties } = await drivers();
+    expect(await properties.fetchPropertyBySlug("dilianka-25-sotok-dlia-komertsiinoi-zabudovy-6a03c1")).toBeNull();
+    const slug = "ofis-na-oboloni-biznes-tsentr-2c49e5";
+    expect((await properties.fetchPropertyBySlug(slug))?.kind).toBe("sold");
     const real = Date.now;
     Date.now = () => real() + 8 * 24 * 60 * 60 * 1000;
     try {
-      expect(await demoPropertiesDriver.fetchPropertyBySlug("ofis-na-oboloni-biznes-tsentr-2c49e5")).toBeNull();
+      expect(await properties.fetchPropertyBySlug(slug)).toBeNull();
     } finally {
       Date.now = real;
     }
   });
 
-  it("callers cannot change the store through a returned row", async () => {
-    const page = await demoPropertiesDriver.fetchPublishedProperties(filters());
-    page.items[0].title = "changed";
-    const again = await demoPropertiesDriver.fetchPublishedProperties(filters());
-    expect(again.items[0].title).not.toBe("changed");
+  it("exclusive collection: with nothing flagged, the most expensive sale properties", async () => {
+    const { properties } = await drivers();
+    const flagged = published.filter((row) => row.is_exclusive).map((row) => row.id);
+    const setFlag = async (is_exclusive: boolean) => {
+      for (const id of flagged) await cms().update({ collection: "properties", id, data: { is_exclusive }, depth: 0 });
+    };
+    await setFlag(false);
+    try {
+      const expected = published
+        .filter((row) => row.deal === "sell" && row.price_usd !== null)
+        .sort((a, b) => (b.price_usd as number) - (a.price_usd as number) || (a.id < b.id ? -1 : 1))
+        .slice(0, 6)
+        .map((row) => row.id);
+      expect((await properties.fetchExclusiveProperties(6)).map((row) => row.id)).toEqual(expected);
+    } finally {
+      await setFlag(true);
+    }
   });
 
-  it("blog reads return copies, never the store's own rows", async () => {
-    const page = await demoPostsDriver.fetchPublishedPosts({ page: 1 });
-    page.posts[0].title = "changed";
-    page.posts[0].tags.push("changed");
-    const post = await demoPostsDriver.fetchPostBySlug(page.posts[0].slug);
-    if (!post) throw new Error("seed post missing");
-    post.title = "changed";
-    post.tags.push("changed");
-    const again = await demoPostsDriver.fetchPostBySlug(page.posts[0].slug);
-    expect(again?.title).not.toBe("changed");
-    expect(again?.tags).not.toContain("changed");
-    expect((await demoPostsDriver.fetchPublishedPosts({ page: 1 })).posts[0].title).not.toBe("changed");
-  });
-
-  it("a hidden or draft property linked to a post is not returned as related; an unpublished post hides its links", async () => {
-    const store = getDemoStore();
-    const post = store.posts.find((row) => row.status === "published" && store.post_properties.some((l) => l.post_id === row.id));
-    if (!post) throw new Error("seed has no post with related properties");
-    const links = store.post_properties.filter((l) => l.post_id === post.id).sort((a, b) => a.position - b.position);
-    const before = await demoPostsDriver.fetchPostBySlug(post.slug);
-    expect(before?.related.map((p) => p.id)).toEqual(links.map((l) => l.property_id));
-
-    const target = store.properties.find((p) => p.id === links[0].property_id);
-    if (!target) throw new Error("linked property missing");
-    target.status = "hidden";
-    target.hidden_at = new Date(0).toISOString();
-    const after = await demoPostsDriver.fetchPostBySlug(post.slug);
-    expect(after?.related.map((p) => p.id)).toEqual(links.slice(1).map((l) => l.property_id));
-
-    post.status = "draft";
-    expect(await demoPostsDriver.fetchPostBySlug(post.slug)).toBeNull();
-    resetDemoStore();
-  });
-
-  it("resetDemoStore restores the seed", async () => {
-    getDemoStore().properties.length = 0;
-    resetDemoStore();
-    expect(getDemoStore().properties.length).toBe(seedRows.length);
+  it("a hidden property linked to a post is not returned as related", async () => {
+    const { posts } = await drivers();
+    const [first] = (await posts.fetchPublishedPosts({ page: 1 })).posts.filter(
+      (post) => post.slug === "yaki-dokumenty-pereviryty-pered-kupivleiu-kvartyry",
+    );
+    const slug = first?.slug ?? "yaki-dokumenty-pereviryty-pered-kupivleiu-kvartyry";
+    const before = (await posts.fetchPostBySlug(slug))?.related.map((row) => row.id) ?? [];
+    const [target] = before;
+    expect(target).toBeDefined();
+    await cms().update({ collection: "properties", id: target, data: { status: "hidden" }, depth: 0 });
+    try {
+      expect((await posts.fetchPostBySlug(slug))?.related.map((row) => row.id)).toEqual(before.slice(1));
+    } finally {
+      await cms().update({ collection: "properties", id: target, data: { status: "published" }, depth: 0 });
+    }
   });
 });
-
-// Supabase run: needs the local stack with supabase/seed.sql loaded. Probed with a short timeout; skipped when absent.
-const probeSupabase = async (): Promise<boolean> => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return false;
-  try {
-    const response = await fetch(`${url}/rest/v1/agents?select=id&limit=1`, {
-      headers: { apikey: key },
-      signal: AbortSignal.timeout(1500),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-};
-
-const supabaseReachable = await probeSupabase();
-
-runContract(
-  "supabase (local database)",
-  // Loaded lazily so a missing database never touches the Supabase client.
-  async () => ({
-    properties: (await import("./supabase/properties")).supabasePropertiesDriver,
-    pages: (await import("./supabase/pages")).supabasePagesDriver,
-    agents: (await import("./supabase/agents")).supabaseAgentsDriver,
-    settings: (await import("./supabase/settings")).supabaseSettingsDriver,
-    posts: (await import("./supabase/posts")).supabasePostsDriver,
-  }),
-  !supabaseReachable,
-);

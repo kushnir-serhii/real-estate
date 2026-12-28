@@ -4,10 +4,11 @@ import { z } from "zod";
 
 import { catalogHref, parseCatalogState, toPropertyFilters } from "@/features/catalog/catalog-params";
 import type { SearchParams } from "@/features/catalog/catalog-params";
-import { loadDistrictOptions } from "@/features/catalog/load-district-options";
-import { DEAL_LABELS, PROPERTY_TYPE_LABELS } from "@/features/properties/property-labels";
+import { loadPlaceOptions } from "@/features/catalog/load-place-options";
+import { AMENITY_LABELS, DEAL_LABELS, PROPERTY_TYPE_LABELS } from "@/features/properties/property-labels";
 import { getPublishedProperties, ROOM_OPTIONS, SORTS } from "@/lib/db/properties";
-import type { PropertyFilters, PropertyPage, PublishedProperty } from "@/lib/db/properties";
+import type { PropertyFilters, PropertyPage, PublishedPlaces, PublishedProperty } from "@/lib/db/properties";
+import { AMENITIES, amenitiesOf } from "@/lib/db/property-amenities";
 import { CURRENCIES, PROPERTY_TYPES } from "@/lib/db/property-values";
 import { getExchangeRates } from "@/lib/db/settings";
 import type { ExchangeRates } from "@/lib/db/settings";
@@ -49,6 +50,7 @@ export const searchPropertiesArgsSchema = z.object({
   budget_to: z.number().finite().nonnegative().nullish(),
   currency: z.enum(CURRENCIES).nullish(),
   district: z.string().trim().min(1).max(100).nullish(),
+  amenities: z.array(z.enum(AMENITIES)).max(AMENITIES.length).nullish(),
   sort: z.enum(SORTS).nullish(),
 });
 
@@ -71,7 +73,17 @@ export const searchPropertiesDefinition: LlmToolDefinition = {
       budget_from: { type: "number", description: "Minimum price in `currency`" },
       budget_to: { type: "number", description: "Maximum price in `currency`" },
       currency: { type: "string", enum: [...CURRENCIES], description: "Currency of the budget, default USD" },
-      district: { type: "string", description: "District name as the visitor said it" },
+      district: {
+        type: "string",
+        description:
+          "District, neighbourhood or metro station as the visitor said it; start a metro station with «метро», e.g. «метро Оболонь»",
+      },
+      amenities: {
+        type: "array",
+        items: { type: "string", enum: [...AMENITIES] },
+        description:
+          "Only what the visitor requires: eoselya = fits the state mortgage programme «єОселя» (buying a flat or a house), shelter = has a shelter, backup_power = has power during outages",
+      },
       sort: { type: "string", enum: [...SORTS], description: "Default newest" },
     },
     additionalProperties: false,
@@ -91,10 +103,23 @@ export const matchDistrict = (input: string, districts: readonly string[]): stri
   return partial.length === 1 && partial[0] ? partial[0] : null;
 };
 
+type PlaceMatch = { kind: keyof PublishedPlaces; name: string };
+
+/** «метро Оболонь» is a station; any other name is looked up among districts, then neighbourhoods, then stations. */
+export const matchPlace = (input: string, places: PublishedPlaces): PlaceMatch | null => {
+  const station = /^(?:ст\.?\s*)?(?:метро|м\.)\s*(.+)$/iu.exec(input.trim())?.[1];
+  const kinds = station ? (["metro"] as const) : (["district", "microdistrict", "metro"] as const);
+  for (const kind of kinds) {
+    const name = matchDistrict(station ?? input, places[kind]);
+    if (name) return { kind, name };
+  }
+  return null;
+};
+
 export type BuiltSearch = {
   filters: PropertyFilters;
   catalogUrl: string;
-  /** The district the model asked for when it is not one of ours (then it is not filtered on). */
+  /** The place the model asked for when it is not one of ours (then it is not filtered on). */
   ignoredDistrict: string | null;
 };
 
@@ -104,10 +129,10 @@ export type BuiltSearch = {
  */
 export const buildSearch = (
   args: SearchPropertiesArgs,
-  districts: readonly string[],
+  places: PublishedPlaces,
   rates: ExchangeRates,
 ): BuiltSearch => {
-  const matched = args.district ? matchDistrict(args.district, districts) : null;
+  const matched = args.district ? matchPlace(args.district, places) : null;
   const params: SearchParams = {
     deal: args.deal ? CATALOG_DEAL[args.deal] : undefined,
     property_type: args.property_type ?? undefined,
@@ -115,7 +140,8 @@ export const buildSearch = (
     price_from: args.budget_from != null ? String(args.budget_from) : undefined,
     price_to: args.budget_to != null ? String(args.budget_to) : undefined,
     currency: args.currency ?? "USD",
-    district: matched ?? undefined,
+    ...(matched ? { [matched.kind]: matched.name } : {}),
+    amenities: args.amenities?.length ? args.amenities : undefined,
     sort: args.sort ?? undefined,
   };
   const state = parseCatalogState(params);
@@ -153,6 +179,9 @@ const toModelItem = (p: PublishedProperty) => ({
   rooms: p.room_count,
   area_m2: p.area_total,
   district: p.district,
+  ...(p.microdistrict ? { neighbourhood: p.microdistrict } : {}),
+  ...(p.metro ? { metro: p.metro } : {}),
+  ...(amenitiesOf(p).length ? { amenities: amenitiesOf(p).map((amenity) => AMENITY_LABELS[amenity]) } : {}),
   url: propertyPath(p.slug),
 });
 
@@ -168,13 +197,13 @@ export type ToolOutcome = {
 export type SearchPropertiesDeps = {
   getProperties: (filters: PropertyFilters) => Promise<PropertyPage>;
   getRates: () => Promise<ExchangeRates>;
-  getDistricts: () => Promise<string[]>;
+  getPlaces: () => Promise<PublishedPlaces>;
 };
 
 const defaultDeps: SearchPropertiesDeps = {
   getProperties: getPublishedProperties,
   getRates: getExchangeRates,
-  getDistricts: loadDistrictOptions,
+  getPlaces: loadPlaceOptions,
 };
 
 const failure = (error: string, extra: Record<string, unknown> = {}): ToolOutcome => ({
@@ -202,11 +231,11 @@ export const runSearchProperties = async (
   const args = parsed.data;
 
   try {
-    const [rates, districts] = await Promise.all([
+    const [rates, places] = await Promise.all([
       deps.getRates(),
-      args.district ? deps.getDistricts() : Promise.resolve([]),
+      args.district ? deps.getPlaces() : Promise.resolve({ district: [], microdistrict: [], metro: [] }),
     ]);
-    const search = buildSearch(args, districts, rates);
+    const search = buildSearch(args, places, rates);
     const page = await deps.getProperties(search.filters);
     const shown = page.items.slice(0, SEARCH_RESULT_LIMIT);
 
@@ -217,8 +246,8 @@ export const runSearchProperties = async (
         items: shown.map(toModelItem),
         ...(search.ignoredDistrict
           ? {
-              district_ignored: `"${search.ignoredDistrict}" is not a district we have; the search ran without it.`,
-              available_districts: districts.slice(0, MAX_LISTED_DISTRICTS),
+              district_ignored: `"${search.ignoredDistrict}" is not a place we have; the search ran without it.`,
+              available_districts: places.district.slice(0, MAX_LISTED_DISTRICTS),
             }
           : {}),
       }),

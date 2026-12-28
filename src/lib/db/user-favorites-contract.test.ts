@@ -1,18 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MAX_FAVORITES } from "@/features/favorites/favorites-store";
-import { demoUserFavoritesDriver } from "@/lib/demo/db/user-favorites";
 import { buildDemoSeed } from "@/lib/demo/seed";
-import { getDemoStore, resetDemoStore } from "@/lib/demo/store";
-import { ensureVisitorRecord } from "@/lib/demo/visitors";
 import type { UserFavoritesDriver } from "./driver-types";
+import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 import { newBrowserIds, USER_FAVORITES_MAX } from "./user-favorites-values";
 
 /**
- * Contract tests for the saved properties of a signed-in visitor: the same cases run against the demo driver
- * (always) and the Supabase driver (only when a local database with the service role key is reachable; skipped
- * otherwise). The Supabase run creates throwaway users through the service role, signs them in with the anon key
- * and hands the driver that client, so every statement runs under RLS like a real visitor's. Cases assert on the
- * lists of users they create themselves.
+ * Contract tests for the saved properties of a signed-in visitor: throwaway SQLite, or Postgres in CI. Cases assert on
+ * the lists of users they create themselves.
  */
 
 type Visitor = { userId: string; driver: UserFavoritesDriver };
@@ -36,10 +31,10 @@ const runContract = (name: string, getHarness: () => Harness | Promise<Harness>,
     let h: Harness;
     beforeAll(async () => {
       h = await getHarness();
-    });
+    }, 180_000);
     afterAll(async () => {
       await h?.cleanup();
-    });
+    }, 120_000);
 
     it("a new visitor has an empty list", async () => {
       const { userId, driver } = await h.newVisitor();
@@ -158,59 +153,6 @@ const runContract = (name: string, getHarness: () => Harness | Promise<Harness>,
   });
 };
 
-// Demo driver: the store is the oracle's stand-in for the table.
-const demoHarness = (): Harness => {
-  const created: string[] = [];
-  const template = getDemoStore().properties[0];
-  return {
-    newVisitor: async () => {
-      const userId = crypto.randomUUID();
-      ensureVisitorRecord(userId);
-      return { userId, driver: demoUserFavoritesDriver };
-    },
-    createProperties: async (count) => {
-      const rows = Array.from({ length: count }, () => ({ ...template, id: crypto.randomUUID(), slug: `fav-test-${crypto.randomUUID()}` }));
-      getDemoStore().properties.push(...rows);
-      created.push(...rows.map((row) => row.id));
-      return rows.map((row) => row.id);
-    },
-    deleteProperty: async (id) => {
-      const store = getDemoStore();
-      store.properties = store.properties.filter((row) => row.id !== id);
-    },
-    cleanup: async () => {
-      resetDemoStore();
-    },
-  };
-};
-
-runContract("demo", demoHarness, false);
-
-describe("user favorites driver contract: demo only", () => {
-  it("answers «no record» (null) for a visitor this process has never seen, and merge creates the record", async () => {
-    const userId = crypto.randomUUID();
-    expect(await demoUserFavoritesDriver.fetchUserFavorites(userId)).toBeNull();
-    expect(await demoUserFavoritesDriver.addUserFavorite(userId, seedIds[0])).toBeNull();
-    expect(await demoUserFavoritesDriver.removeUserFavorite(userId, seedIds[0])).toBeNull();
-    expect(await demoUserFavoritesDriver.mergeUserFavorites(userId, [seedIds[0]])).toEqual([seedIds[0]]);
-    expect(await demoUserFavoritesDriver.fetchUserFavorites(userId)).toEqual([seedIds[0]]);
-  });
-
-  it("an emptied list is a list, not «no record»", async () => {
-    const userId = crypto.randomUUID();
-    await demoUserFavoritesDriver.mergeUserFavorites(userId, [seedIds[0]]);
-    expect(await demoUserFavoritesDriver.removeUserFavorite(userId, seedIds[0])).toEqual([]);
-    expect(await demoUserFavoritesDriver.fetchUserFavorites(userId)).toEqual([]);
-  });
-
-  it("the seeded demo visitor has a few saved properties, all of them real", async () => {
-    const ids = await demoUserFavoritesDriver.fetchUserFavorites("00000000-0000-4000-8000-0000000000c1");
-    expect(ids?.length).toBeGreaterThan(0);
-    const known = new Set(seed.properties.map((row) => row.id));
-    expect(ids?.every((id) => known.has(id))).toBe(true);
-  });
-});
-
 describe("user favorites values", () => {
   it("the server cap equals the browser store's", () => {
     expect(USER_FAVORITES_MAX).toBe(MAX_FAVORITES);
@@ -224,79 +166,58 @@ describe("user favorites values", () => {
   });
 });
 
-// Supabase run: needs the local stack and the service role key. Probed with a short timeout; skipped when absent.
-const probeSupabase = async (): Promise<boolean> => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !anon || !key) return false;
-  try {
-    const response = await fetch(`${url}/rest/v1/favorites?select=user_id&limit=1`, {
-      headers: { apikey: key, authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(1500),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-};
+it("the seeded demo visitor has a few saved properties, all of them real", () => {
+  const rows = seed.favorites.filter((row) => row.user_id === "00000000-0000-4000-8000-0000000000c1");
+  expect(rows.length).toBeGreaterThan(0);
+  const known = new Set(seed.properties.map((row) => row.id));
+  expect(rows.every((row) => known.has(row.property_id))).toBe(true);
+});
 
-const supabaseReachable = await probeSupabase();
-
-const supabaseHarness = async (): Promise<Harness> => {
-  const { createClient } = await import("@supabase/supabase-js");
-  const { createSupabaseUserFavoritesDriver } = await import("./supabase/user-favorites");
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const options = { auth: { persistSession: false, autoRefreshToken: false } };
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", options);
-  const propertyIds: string[] = [];
-  // One throwaway user, signed in once (auth allows ~30 sign-ins per 5 minutes per IP); every case starts with its list emptied.
-  let visitor: Visitor | null = null;
-  let userId = "";
-
+const payloadHarness = async (): Promise<Harness> => {
+  const { payload, close } = await openContractDatabase();
+  const { payloadUserFavoritesDriver } = await import("./payload/user-favorites");
+  const { ensureVisitorRecord: ensureCustomer } = await import("./payload/visitors");
+  const properties: string[] = [];
+  const visitors: string[] = [];
   return {
     newVisitor: async () => {
-      if (visitor === null) {
-        const email = `favorites-${crypto.randomUUID()}@example.com`;
-        const password = crypto.randomUUID();
-        const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-        if (created.error || !created.data.user) throw new Error(`createUser failed: ${created.error?.message}`);
-        userId = created.data.user.id;
-        const client = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "", options);
-        const signedIn = await client.auth.signInWithPassword({ email, password });
-        if (signedIn.error) throw new Error(`signIn failed: ${signedIn.error.message}`);
-        visitor = { userId, driver: createSupabaseUserFavoritesDriver(async () => client) };
-      }
-      const { error } = await admin.from("favorites").delete().eq("user_id", userId);
-      if (error) throw new Error(`clear favorites failed: ${error.message}`);
-      return visitor;
+      const userId = crypto.randomUUID();
+      await ensureCustomer(userId);
+      visitors.push(userId);
+      return { userId, driver: payloadUserFavoritesDriver };
     },
     createProperties: async (count) => {
       // Hidden drafts: invisible to the public reads other contract tests count, but a valid target for a favorite.
-      const rows = Array.from({ length: count }, () => ({
-        slug: `fav-test-${crypto.randomUUID()}`,
-        title: "Тест обраного",
-        deal: "sell" as const,
-        property_type: "flat" as const,
-        source: "admin" as const,
-        status: "hidden" as const,
-      }));
-      const { data, error } = await admin.from("properties").insert(rows).select("id");
-      if (error) throw new Error(`insert properties failed: ${error.message}`);
-      const ids = data.map((row) => row.id);
-      propertyIds.push(...ids);
+      const ids: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const doc = await payload.create({
+          collection: "properties",
+          data: {
+            slug: `fav-test-${crypto.randomUUID()}`,
+            title: "Тест обраного",
+            deal: "sell",
+            property_type: "flat",
+            source: "admin",
+            status: "hidden",
+            is_newbuilding: false,
+            is_exclusive: false,
+          },
+          depth: 0,
+        });
+        ids.push(doc.id);
+      }
+      properties.push(...ids);
       return ids;
     },
     deleteProperty: async (id) => {
-      const { error } = await admin.from("properties").delete().eq("id", id);
-      if (error) throw new Error(`delete property failed: ${error.message}`);
+      await payload.delete({ collection: "properties", id });
     },
     cleanup: async () => {
-      // By slug prefix: a short URL, and it also sweeps up leftovers of an interrupted run.
-      if (propertyIds.length > 0) await admin.from("properties").delete().like("slug", "fav-test-%");
-      if (userId) await admin.auth.admin.deleteUser(userId);
+      if (visitors.length > 0) await payload.delete({ collection: "customers", where: { id: { in: visitors } } });
+      if (properties.length > 0) await payload.delete({ collection: "properties", where: { id: { in: properties } } });
+      await close();
     },
   };
 };
 
-runContract("supabase (local database)", supabaseHarness, !supabaseReachable);
+runContract(PAYLOAD_SUITE, payloadHarness, false);

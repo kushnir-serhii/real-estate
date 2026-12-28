@@ -1,9 +1,4 @@
-import type { Database } from "@/lib/supabase/database.types";
-
-type Tables = Database["public"]["Tables"];
-type LeadRow = Tables["leads"]["Row"];
-type ConversationRow = Tables["ai_conversations"]["Row"];
-type MessageRow = Tables["ai_messages"]["Row"];
+import type { AiConversationRow as ConversationRow, AiMessageRow as MessageRow, LeadRow } from "../../db/rows";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;

@@ -1,6 +1,6 @@
 // Speed baseline (spec 011 slice 6): `pnpm perf`.
 // Needs a production build (`pnpm build`). Uses PERF_URL if set (a running `next start`),
-// otherwise spawns `next start` on PERF_PORT (default 3198) with DATA_DRIVER=demo.
+// otherwise spawns `next start` on PERF_PORT (default 3198) on the SQLite demo.
 // Mobile emulation: 375px viewport, 4x CPU throttle, ~fast 4G. Prints the median of RUNS warm loads.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { chromium } from '@playwright/test'
@@ -101,7 +101,7 @@ const main = async () => {
     server = spawn('pnpm', ['exec', 'next', 'start', '-p', String(PORT)], {
       shell: true,
       stdio: 'ignore',
-      env: { ...process.env, DATA_DRIVER: 'demo', SEO_ALLOW_LOCALHOST: '1' },
+      env: { ...process.env, DATABASE_URL: '', SEO_ALLOW_LOCALHOST: '1', ORIGIN_SECRET: '', CF_ACCESS_TEAM_DOMAIN: '', CF_ACCESS_AUD: '' },
     })
   }
   try {

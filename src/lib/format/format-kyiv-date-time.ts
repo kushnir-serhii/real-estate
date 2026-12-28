@@ -1,4 +1,4 @@
-import { KYIV_TIME_ZONE } from "@/lib/db/admin-lead-filters";
+import { KYIV_TIME_ZONE } from "@/lib/format/kyiv-time-zone";
 
 const DATE = new Intl.DateTimeFormat("uk-UA", {
   timeZone: KYIV_TIME_ZONE,

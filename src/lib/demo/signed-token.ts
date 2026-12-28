@@ -1,11 +1,11 @@
 /**
- * Signed, expiring tokens for the demo cookies (admin: `session.ts`, visitor: `visitor-session.ts`). HMAC-SHA256
+ * Signed, expiring tokens for the demo cookies (the visitor session, `visitor-session.ts`). HMAC-SHA256
  * through Web Crypto, so the same code runs in Node, the Edge proxy and Workers. No `server-only` import:
  * `proxy.ts` uses it too. The secret is `DEMO_SESSION_SECRET`; empty means a fixed dev secret (and one warning),
  * fine locally, not for a public demo.
  *
  * Every token kind has a `purpose` that is part of what is signed, so a token of one kind never verifies as
- * another even though they share the secret (a visitor cookie can't be replayed as the admin cookie).
+ * another even though they share the secret.
  */
 
 const DEV_SECRET = "demo-dev-secret-not-for-production";

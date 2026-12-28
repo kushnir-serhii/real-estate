@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getCacheScope, isDemoMode } from "@/lib/data-driver";
+import { getCacheScope } from "@/lib/data-driver";
 import { CACHE_TAGS, postTag } from "./cache-tags";
 import type { PostsDriver } from "./driver-types";
 import type { PostDetail, PostFilters, PostListItem, PostPage, SitemapPost } from "./post-query";
@@ -9,9 +9,7 @@ import type { PostDetail, PostFilters, PostListItem, PostPage, SitemapPost } fro
 export * from "./post-query";
 
 const loadDriver = async (): Promise<PostsDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/posts")).demoPostsDriver
-    : (await import("@/lib/db/supabase/posts")).supabasePostsDriver;
+  (await import("./payload/posts")).payloadPostsDriver;
 
 /** Published posts, newest first, optionally one category, 6 per page (`BLOG_PAGE_SIZE`). Cached under `posts`. */
 export const getPublishedPosts = (filters: PostFilters): Promise<PostPage> =>

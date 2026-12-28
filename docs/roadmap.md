@@ -8,12 +8,12 @@ What belongs to each stage: [reference/stack.md](reference/stack.md) → «Фу�
 
 | # | Spec | Status | Depends on |
 | --- | --- | --- | --- |
-| 001 | [Scaffold: Next.js on Cloudflare](specs/001-scaffold.md) | done | — |
-| 002 | [Data model (Supabase)](specs/002-data-model.md) | done | 001 |
+| 001 | [Scaffold: Next.js app](specs/001-scaffold.md) | done | — |
+| 002 | [Data model](specs/002-data-model.md) | done | 001 |
 | 003 | [Plektan sync](specs/003-plektan-sync.md) | done | 002 |
 | 004 | [Site shell + static pages](specs/004-site-shell.md) | done | 001 |
 | 005 | [Catalog + property page](specs/005-catalog.md) | done | 002, 004 |
-| 006 | [Leads: forms → Supabase → Plektan → Telegram](specs/006-leads.md) | done | 002, 004 |
+| 006 | [Leads: forms → database → Plektan → Telegram](specs/006-leads.md) | done | 002, 004 |
 | 007 | [Admin: sign-in + leads](specs/007-admin-leads.md) | done | 002, 006 |
 | 008 | [Admin: properties + photos](specs/008-admin-properties.md) | done | 003, 007 |
 | 009 | [SEO](specs/009-seo.md) | done | 005, 007 |
@@ -23,14 +23,16 @@ What belongs to each stage: [reference/stack.md](reference/stack.md) → «Фу�
 | 013 | [Public pages render without JavaScript](specs/013-no-js-rendering.md) | done | 012 |
 | 014 | [Styled selects and the team on «Про нас»](specs/014-selects-and-team.md) | done | 013 |
 | 015 | [Blog](specs/015-blog.md) | done | 014 |
-| 016 | [UML diagrams: Supabase, Plektan and where the mock data is](specs/016-uml-diagrams.md) | done | 015 |
+| 016 | [UML diagrams: database, Plektan and where the mock data is](specs/016-uml-diagrams.md) | done | 015 |
 | 017 | [Launch hardening: leads that wait for keys, sync guard, cleanup](specs/017-launch-hardening.md) | done | 016 |
 | 018 | [Redesign: Diplomat Hall brand, new type, wider layout](specs/018-diplomat-hall-redesign.md) | done | 017 |
 | 019 | [Visitor accounts with Google: saved properties on every device](specs/019-user-accounts.md) | done | 018 |
 | 020 | [Email + password accounts (optional, needs a mail service)](specs/020-email-accounts.md) | draft | 019 |
 | 021 | [Premium home: blue palette, Playfair headings, sharp shapes, price histogram, motion](specs/021-premium-home.md) | done | 018 |
-| 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | draft | 021 |
+| 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | done | 021 |
 | 023 | [Production on a HostPro VPS](specs/023-hostpro-vps.md) | draft | 022 |
+| 024 | [Visitor sign-in with Google on Payload](specs/024-google-sign-in-payload.md) | draft | 022 |
+| 025 | [Catalog: єОселя, shelter, backup power, neighbourhoods and metro](specs/025-amenities-and-places.md) | done | 022 |
 
 Statuses: `draft` → `ready` → `in-progress` → `done` (meaning in [process.md](process.md#statuses)). The status here and in the spec's header must match.
 
@@ -56,9 +58,11 @@ Read top to bottom; the next spec is the first one that isn't `done`. Specs in o
 | 14 | 018 |
 | 15 | 021 |
 | 16 | 019 |
+| 17 | 022 |
+| 18 | 025 |
 
 - 020 is optional and not in a wave: add it when visitors without Google need accounts.
-- 022 and 023 are the target stack (decided 2026-12-17: Payload + Postgres on a HostPro VPS, no Railway) but not in a wave yet: they start when 022 is moved to `ready`. Re-plan 019/020 on Payload auth first. 023 also waits for the client to pay for the VPS.
+- 022 is approved (2026-12-28); 023 waits for the client to pay for the VPS. Real Google sign-in on Payload is spec 024 (draft; Google only, no mail service), built after 022.
 - To change the order, edit this table.
 - To make a spec buildable, review it and set it to `ready` here and in the spec.
 - New spec: copy [specs/_template.md](specs/_template.md), take the next number, add a row to **Status** and put it in a wave.

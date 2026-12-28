@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { propertyFiltersSchema, ROOM_OPTIONS } from "@/lib/db/properties";
 import type { PropertyFilters } from "@/lib/db/properties";
+import { AMENITIES, amenityApplies } from "@/lib/db/property-amenities";
+import type { Amenity } from "@/lib/db/property-amenities";
 import { CURRENCIES, DEALS, PROP_KINDS, PROP_KINDS_BY_PROPERTY, PROPERTY_TYPES } from "@/lib/db/property-values";
 import type { ExchangeRates } from "@/lib/db/settings";
 
@@ -28,7 +30,12 @@ export type CatalogState = {
   price_to?: number;
   area_from?: number;
   area_to?: number;
-  district?: string;
+  /** Places add up: in any of the districts, neighbourhoods or metro stations. */
+  district: string[];
+  microdistrict: string[];
+  metro: string[];
+  /** Every chosen sign must hold. */
+  amenities: Amenity[];
   sort: Sort;
   page: number;
 };
@@ -61,6 +68,12 @@ const amount = (v: string | string[] | undefined): number | undefined => {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
+const MAX_PLACES = 50;
+
+/** Place names as given (the options come from the database), without repeats and absurd values. */
+const placeNames = (v: string | string[] | undefined): string[] =>
+  [...new Set(values(v))].filter((name) => name.length <= 100).slice(0, MAX_PLACES);
+
 const ordered = (from: number | undefined, to: number | undefined) =>
   from !== undefined && to !== undefined && from > to ? { from: to, to: from } : { from, to };
 
@@ -87,7 +100,8 @@ export const parseCatalogState = (params: SearchParams): CatalogState => {
     ? ordered(amount(params.area_from), amount(params.area_to))
     : { from: undefined, to: undefined };
 
-  const district = first(params.district);
+  const chosen = values(params.amenities);
+  const amenities = AMENITIES.filter((a) => chosen.includes(a) && amenityApplies(a, { deal, property_type }));
 
   return {
     deal,
@@ -99,7 +113,10 @@ export const parseCatalogState = (params: SearchParams): CatalogState => {
     price_to: price.to,
     area_from: area.from,
     area_to: area.to,
-    district: district && district.length <= 100 ? district : undefined,
+    district: placeNames(params.district),
+    microdistrict: placeNames(params.microdistrict),
+    metro: placeNames(params.metro),
+    amenities,
     sort: pick(shape.sort, first(params.sort)) ?? "newest",
     page: pick(shape.page, first(params.page)) ?? 1,
   };
@@ -120,7 +137,10 @@ export const toPropertyFilters = (state: CatalogState, rates: ExchangeRates): Pr
     price_usd_to: toUsd(state.price_to, state.currency, rates, Math.ceil),
     area_from: state.area_from,
     area_to: state.area_to,
-    district: state.district ? [state.district] : undefined,
+    district: state.district.length ? state.district : undefined,
+    microdistrict: state.microdistrict.length ? state.microdistrict : undefined,
+    metro: state.metro.length ? state.metro : undefined,
+    amenities: state.amenities.length ? state.amenities : undefined,
     sort: state.sort,
     page: state.page,
   });
@@ -134,7 +154,8 @@ export const countActiveFilters = (s: CatalogState): number =>
     s.rooms.length ? s.rooms : undefined,
     s.price_from ?? s.price_to,
     s.area_from ?? s.area_to,
-    s.district,
+    s.district.length + s.microdistrict.length + s.metro.length || undefined,
+    s.amenities.length || undefined,
   ].filter((v) => v !== undefined).length;
 
 /** Canonical query string for a state; defaults are left out (page 1, newest, currency without price). */
@@ -149,7 +170,10 @@ export const catalogQuery = (s: CatalogState): string => {
   if (s.price_from !== undefined || s.price_to !== undefined) q.set("currency", s.currency);
   if (s.area_from !== undefined) q.set("area_from", String(s.area_from));
   if (s.area_to !== undefined) q.set("area_to", String(s.area_to));
-  if (s.district) q.set("district", s.district);
+  for (const name of s.district) q.append("district", name);
+  for (const name of s.microdistrict) q.append("microdistrict", name);
+  for (const name of s.metro) q.append("metro", name);
+  for (const amenity of s.amenities) q.append("amenities", amenity);
   if (s.sort !== "newest") q.set("sort", s.sort);
   if (s.page > 1) q.set("page", String(s.page));
   return q.toString();
@@ -201,6 +225,8 @@ const strictNumber = z.preprocess(
   z.number().finite().nonnegative().optional(),
 );
 
+const placesSchema = z.array(z.string().min(1).max(100)).max(MAX_PLACES).optional();
+
 /** Same filters as the catalog URL, but a bad value is an error (for the API), not silently dropped. Price params are not checked: the histogram ignores them. */
 const strictParamsSchema = z.object({
   deal: z.enum(DEALS).optional(),
@@ -210,7 +236,10 @@ const strictParamsSchema = z.object({
   currency: currencySchema.optional(),
   area_from: strictNumber,
   area_to: strictNumber,
-  district: z.array(z.string().min(1).max(100)).optional(),
+  district: placesSchema,
+  microdistrict: placesSchema,
+  metro: placesSchema,
+  amenities: z.array(z.enum(AMENITIES)).optional(),
 });
 
 /**
@@ -232,6 +261,9 @@ export const parseHistogramParams = (params: SearchParams): { ok: true; state: C
     area_from: first(params.area_from),
     area_to: first(params.area_to),
     district: list(params.district),
+    microdistrict: list(params.microdistrict),
+    metro: list(params.metro),
+    amenities: list(params.amenities),
   });
   if (!checked.success) return { ok: false };
   const state = parseCatalogState({ ...params, price_from: undefined, price_to: undefined });

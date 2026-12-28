@@ -61,10 +61,32 @@ describe("parseCatalogState", () => {
       price_to: undefined,
       area_from: undefined,
       area_to: undefined,
-      district: undefined,
+      district: [],
+      microdistrict: [],
+      metro: [],
+      amenities: [],
       sort: "newest",
       page: 1,
     });
+  });
+
+  it("reads several places of each kind and drops repeats", () => {
+    const state = parseCatalogState({ district: ["Подільський", "Подільський"], microdistrict: "Оболонь,Поділ", metro: "Мінська" });
+    expect(state).toMatchObject({ district: ["Подільський"], microdistrict: ["Оболонь", "Поділ"], metro: ["Мінська"] });
+    expect(countActiveFilters(state)).toBe(1);
+    expect(parseCatalogState(Object.fromEntries([["metro", "x".repeat(101)]])).metro).toEqual([]);
+    const query = new URLSearchParams(catalogHref(state).split("?")[1]);
+    expect(query.getAll("microdistrict")).toEqual(["Оболонь", "Поділ"]);
+  });
+
+  it("keeps only the signs that fit the deal and the type", () => {
+    const amenities = ["backup_power", "eoselya", "pool"];
+    expect(parseCatalogState({ amenities }).amenities).toEqual(["eoselya", "backup_power"]);
+    expect(parseCatalogState({ amenities, deal: "sell", property_type: "house" }).amenities).toEqual(["eoselya", "backup_power"]);
+    expect(parseCatalogState({ amenities, deal: "rent_long" }).amenities).toEqual(["backup_power"]);
+    expect(parseCatalogState({ amenities, property_type: "commercial" }).amenities).toEqual(["backup_power"]);
+    expect(parseCatalogState({ amenities, property_type: "plot" }).amenities).toEqual([]);
+    expect(parseHistogramParams({ amenities: "pool" }).ok).toBe(false);
   });
 
   it("keeps a kind only when it belongs to the type", () => {

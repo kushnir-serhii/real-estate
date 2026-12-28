@@ -1,14 +1,14 @@
-import type { Database } from "@/lib/supabase/database.types";
+import type { PropertySource } from "./rows";
 
 /**
  * What the admin may do with a property. The mode (`settings.properties_source`) decides, `source` stays the origin.
- * Pure: safe to import from client components. The server must enforce the same rules on every write.
+ * Pure: safe to import from client components. The CMS enforces the same rules on every staff write (`src/payload/`).
  */
-export type PropertiesMode = Database["public"]["Enums"]["property_source"];
-export type PropertyOrigin = Database["public"]["Enums"]["property_source"];
+export type PropertiesMode = PropertySource;
+export type PropertyOrigin = PropertySource;
 
 export type PropertyPermissions = {
-  /** `all`: every field is editable; `seo`: only `seo_title` and `seo_description`. */
+  /** `all`: every field is editable; `seo`: only `seo_title`, `seo_description` and `is_exclusive`. */
   fields: "all" | "seo";
   /** Publish / hide. */
   publish: boolean;

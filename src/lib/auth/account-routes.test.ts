@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_HINT_COOKIE, SIGNED_OUT_COOKIE } from "@/lib/auth/account-hint";
 import { MERGE_COOKIE, packMergeIds } from "@/lib/auth/merge-cookie";
 import { buildDemoSeed } from "@/lib/demo/seed";
-import { resetDemoStore } from "@/lib/demo/store";
+import { openContractDatabase } from "@/lib/db/payload-test-database";
 import { DEMO_VISITOR, DEMO_VISITOR_COOKIE_NAME, signVisitorSession } from "@/lib/demo/visitor-session";
 
 // A cookie jar standing in for `cookies()`; `headers()` is only read for the (non-production) request origin.
@@ -27,7 +27,7 @@ vi.mock("@/lib/db/user-favorites", async (importOriginal) => {
 
 const favorites = await import("@/app/api/account/favorites/route");
 const favoriteById = await import("@/app/api/account/favorites/[id]/route");
-const callback = await import("@/app/auth/callback/route");
+const callback = await import("@/app/(app)/auth/callback/route");
 const actions = await import("@/features/account/actions");
 const userFavorites = await import("@/lib/db/user-favorites");
 
@@ -59,13 +59,36 @@ const redirectTarget = async (run: () => Promise<unknown>): Promise<string> => {
   throw new Error("expected a redirect");
 };
 
-describe("account API and callback (demo driver)", () => {
-  beforeEach(() => {
-    vi.stubEnv("DATA_DRIVER", "demo");
+let database: Awaited<ReturnType<typeof openContractDatabase>>;
+beforeAll(async () => {
+  database = await openContractDatabase();
+}, 180_000);
+afterAll(async () => {
+  await database?.close();
+}, 30_000);
+
+/** The demo visitor as the seed made it: sessions never ended, the seeded saved properties. */
+const restoreDemoVisitor = async () => {
+  const { ensureVisitorRecord } = await import("@/lib/db/payload/visitors");
+  const { payload } = database;
+  await ensureVisitorRecord(DEMO_VISITOR.userId);
+  await payload.update({ collection: "customers", id: DEMO_VISITOR.userId, data: { session_version: 0 } });
+  await payload.delete({ collection: "favorites", where: { customer: { equals: DEMO_VISITOR.userId } } });
+  for (const row of buildDemoSeed(Date.now()).favorites.filter((favorite) => favorite.user_id === DEMO_VISITOR.userId)) {
+    await payload.create({
+      collection: "favorites",
+      data: { customer: row.user_id, property: row.property_id, createdAt: row.created_at },
+    });
+  }
+};
+
+describe("account API and callback (demo)", () => {
+  beforeEach(async () => {
+    vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_ACCOUNTS", "");
     vi.stubEnv("DEMO_SESSION_SECRET", "test-secret-with-enough-length");
     jar.clear();
-    resetDemoStore();
+    await restoreDemoVisitor();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -121,7 +144,7 @@ describe("account API and callback (demo driver)", () => {
       expect(await (await favorites.GET(json("/api/account/favorites"))).json()).toEqual(before);
     });
 
-    it("answers `ids: null` for a visitor this process has never seen (demo only)", async () => {
+    it("answers `ids: null` for a visitor the site has no record of", async () => {
       jar.set(DEMO_VISITOR_COOKIE_NAME, await signVisitorSession({ userId: crypto.randomUUID(), email: "x@example.com", name: "X", version: 0 }));
       expect(await (await favorites.GET(json("/api/account/favorites"))).json()).toEqual({ ids: null });
       expect(await (await favoriteById.POST(json(`/api/account/favorites/${P1}`, { method: "POST" }), ctx(P1))).json()).toEqual({ ids: null });

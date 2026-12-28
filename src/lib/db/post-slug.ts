@@ -1,4 +1,4 @@
-import { slugifyBase } from "@/lib/sync/slugify";
+import { slugifyBase } from "../sync/slugify";
 
 /** Longest slug the post form suggests. */
 export const POST_SLUG_MAX = 80;

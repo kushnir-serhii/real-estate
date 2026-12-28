@@ -3,7 +3,6 @@ import "server-only";
 import { SectionHeading } from "@/components/section-heading";
 import { FAVORITES_PAGE } from "@/constants/inner-pages";
 import { PropertyCard } from "@/features/properties/property-card";
-import { hasPublicData } from "@/lib/data-driver";
 import { getPublishedProperties, propertyFiltersSchema } from "@/lib/db/properties";
 import type { PublishedProperty } from "@/lib/db/properties";
 
@@ -11,7 +10,6 @@ const SUGGESTIONS_COUNT = 3;
 
 /** The newest published listings; non-essential, so any failure just hides the row. */
 const loadSuggestions = async (): Promise<PublishedProperty[]> => {
-  if (!hasPublicData()) return [];
   try {
     const page = await getPublishedProperties(propertyFiltersSchema.parse({ sort: "newest" }));
     return page.items.slice(0, SUGGESTIONS_COUNT);

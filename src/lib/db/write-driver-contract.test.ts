@@ -1,19 +1,22 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { demoAssistantDriver } from "@/lib/demo/db/assistant";
-import { demoLeadsDriver } from "@/lib/demo/db/leads";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildDemoSeed } from "@/lib/demo/seed";
-import { getDemoStore, resetDemoStore } from "@/lib/demo/store";
 import type { AssistantDriver, LeadsDriver } from "./driver-types";
 import { createLeadSchema } from "./leads";
 import type { CreateLeadInput } from "./leads";
+import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 
 /**
- * Contract tests for the write side (leads, delivery retry, assistant storage): the same cases run against the
- * demo driver (always) and the Supabase driver (only when a local database with the service role key is
- * reachable; skipped otherwise). Cases assert on the rows they create, never on the whole table.
+ * Contract tests for the write side (leads, delivery retry, assistant storage): throwaway SQLite, or Postgres in CI.
+ * Cases assert on the rows they create, never on the whole table.
  */
 
 type Drivers = { leads: LeadsDriver; assistant: AssistantDriver };
+
+type AssistantHarness = {
+  assistant: AssistantDriver;
+  /** A stored lead to link a conversation to. */
+  newLeadId: () => Promise<string>;
+};
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -44,7 +47,7 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
     let d: Drivers;
     beforeAll(async () => {
       d = await getDrivers();
-    });
+    }, 180_000);
 
     describe("leads", () => {
       it("saves a lead with the column defaults", async () => {
@@ -189,6 +192,15 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
         expect(await listed()).toBeUndefined();
       });
     });
+  });
+};
+
+const runAssistantContract = (name: string, getHarness: () => AssistantHarness | Promise<AssistantHarness>, skip: boolean) => {
+  describe.skipIf(skip)(`assistant storage driver contract: ${name}`, () => {
+    let d: AssistantHarness;
+    beforeAll(async () => {
+      d = await getHarness();
+    }, 180_000);
 
     describe("assistant storage", () => {
       it("creates a conversation with defaults and appends messages in order", async () => {
@@ -230,7 +242,8 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
 
       it("rejects a role the table does not allow", async () => {
         const conversation = await d.assistant.createConversation({});
-        await expect(d.assistant.appendMessages(conversation.id, [{ role: "system", content: "x" }])).rejects.toThrow();
+        // The type forbids it; the database must too.
+        await expect(d.assistant.appendMessages(conversation.id, [{ role: "system" as "user", content: "x" }])).rejects.toThrow();
       });
 
       it("counts visitor messages per hashed IP inside the window", async () => {
@@ -253,7 +266,7 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
         const conversation = await d.assistant.createConversation({});
         await d.assistant.markConversationTurnstileOk(conversation.id, "hash-b");
         await d.assistant.setConversationProposal(conversation.id, { proposal_id: "p1", summary: "s" });
-        const { id: leadId } = await newLead(d, { kind: "ai" });
+        const leadId = await d.newLeadId();
         await d.assistant.setConversationLead(conversation.id, leadId);
         const stored = await d.assistant.fetchConversation(conversation.id);
         expect(stored).toMatchObject({ turnstile_ok: true, ip_hash: "hash-b", lead_id: leadId });
@@ -297,108 +310,84 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
   });
 };
 
-runWriteContract(
-  "demo",
-  () => {
-    resetDemoStore();
-    return { leads: demoLeadsDriver, assistant: demoAssistantDriver };
-  },
-  false,
-);
-
-describe("demo store: writes", () => {
-  beforeAll(() => {
-    resetDemoStore();
-  });
-
-  it("deletes conversations older than the cutoff with their messages, and keeps the lead", async () => {
-    const store = getDemoStore();
-    const { id: leadId } = await demoLeadsDriver.insertLead(
-      createLeadSchema.parse({
-        kind: "ai",
-        name: "Тест",
-        phone: "+380 00 000 00 08",
-        consent_at: new Date().toISOString(),
-        client_request_id: crypto.randomUUID(),
-      }),
-    );
-    const old = await demoAssistantDriver.createConversation({});
-    const young = await demoAssistantDriver.createConversation({});
-    await demoAssistantDriver.appendMessages(old.id, [{ role: "user", content: "old" }]);
-    await demoAssistantDriver.appendMessages(young.id, [{ role: "user", content: "young" }]);
-    await demoAssistantDriver.setConversationLead(old.id, leadId);
-    const row = store.ai_conversations.find((c) => c.id === old.id);
-    if (row) row.created_at = new Date(Date.now() - 31 * DAY).toISOString();
-
-    const messagesBefore = store.ai_messages.length;
-    const deleted = await demoAssistantDriver.deleteConversationsBefore(new Date(Date.now() - 30 * DAY).toISOString());
-    expect(deleted).toBe(1);
-    expect(await demoAssistantDriver.fetchConversation(old.id)).toBeNull();
-    expect(await demoAssistantDriver.fetchConversation(young.id)).not.toBeNull();
-    expect(store.ai_messages.length).toBe(messagesBefore - 1);
-    expect(await demoLeadsDriver.fetchLeadForDelivery(leadId)).not.toBeNull();
-    expect(await demoAssistantDriver.findLeadConversationId(leadId)).toBeNull();
-  });
-
-  it("seeds sample leads of every kind and one AI lead linked to a conversation with a proposal", () => {
-    const seed = buildDemoSeed(Date.now());
-    expect(new Set(seed.leads.map((lead) => lead.kind))).toEqual(new Set(["property_request", "general", "ai"]));
-    expect(new Set(seed.leads.flatMap((lead) => [lead.plektan_status, lead.telegram_status]))).toEqual(
-      new Set(["sent", "failed", "skipped"]),
-    );
-    const aiLead = seed.leads.find((lead) => lead.kind === "ai");
-    const conversation = seed.ai_conversations.find((c) => c.lead_id === aiLead?.id);
-    expect(conversation?.proposal).not.toBeNull();
-    expect(seed.ai_messages.filter((m) => m.conversation_id === conversation?.id).length).toBeGreaterThan(3);
-    const propertyIds = new Set(seed.properties.map((p) => p.id));
-    for (const lead of seed.leads) {
-      if (lead.property_id) expect(propertyIds.has(lead.property_id)).toBe(true);
-      expect(lead.phone).toMatch(/^\+380 00 000 00 0\d$/);
-      if (lead.email) expect(lead.email.endsWith("@example.com")).toBe(true);
-    }
-  });
-
-  it("callers cannot change the store through a returned lead", async () => {
-    const { id } = await demoLeadsDriver.insertLead(
-      createLeadSchema.parse({
-        kind: "general",
-        name: "Копія",
-        phone: "+380 00 000 00 07",
-        consent_at: new Date().toISOString(),
-        client_request_id: crypto.randomUUID(),
-        payload: { deal: "sell" },
-      }),
-    );
-    const lead = await demoLeadsDriver.fetchLeadForDelivery(id);
-    if (lead) lead.name = "Змінено";
-    expect((await demoLeadsDriver.fetchLeadForDelivery(id))?.name).toBe("Копія");
-  });
+const assistantHarness = (d: Drivers): AssistantHarness => ({
+  assistant: d.assistant,
+  newLeadId: async () => (await newLead(d, { kind: "ai" })).id,
 });
 
-// Supabase run: needs the local stack and the service role key. Probed with a short timeout; skipped when absent.
-const probeSupabase = async (): Promise<boolean> => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return false;
-  try {
-    const response = await fetch(`${url}/rest/v1/leads?select=id&limit=1`, {
-      headers: { apikey: key, authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(1500),
-    });
-    return response.ok;
-  } catch {
-    return false;
+// One CMS for both payload suites. Its leads are deleted at the end (Postgres keeps rows between runs).
+let opened: Promise<{ drivers: Drivers; close: () => Promise<void> }> | undefined;
+const openPayload = () =>
+  (opened ??= (async () => {
+    const { payload, close } = await openContractDatabase();
+    const { payloadLeadsDriver } = await import("./payload/leads");
+    const { payloadAssistantDriver } = await import("./payload/assistant");
+    const created: string[] = [];
+    const leads: LeadsDriver = {
+      ...payloadLeadsDriver,
+      insertLead: async (lead) => {
+        const result = await payloadLeadsDriver.insertLead(lead);
+        created.push(result.id);
+        return result;
+      },
+    };
+    return {
+      drivers: { leads, assistant: payloadAssistantDriver },
+      close: async () => {
+        if (created.length > 0) await payload.delete({ collection: "leads", where: { id: { in: created } } });
+        await close();
+      },
+    };
+  })());
+afterAll(async () => {
+  await (await opened)?.close();
+}, 30_000);
+
+runWriteContract(PAYLOAD_SUITE, async () => (await openPayload()).drivers, false);
+runAssistantContract(PAYLOAD_SUITE, async () => assistantHarness((await openPayload()).drivers), false);
+
+it("seeds sample leads of every kind and one AI lead linked to a conversation with a proposal", () => {
+  const seed = buildDemoSeed(Date.now());
+  expect(new Set(seed.leads.map((lead) => lead.kind))).toEqual(new Set(["property_request", "general", "ai"]));
+  expect(new Set(seed.leads.flatMap((lead) => [lead.plektan_status, lead.telegram_status]))).toEqual(
+    new Set(["sent", "failed", "skipped"]),
+  );
+  const aiLead = seed.leads.find((lead) => lead.kind === "ai");
+  const conversation = seed.ai_conversations.find((c) => c.lead_id === aiLead?.id);
+  expect(conversation?.proposal).not.toBeNull();
+  expect(seed.ai_messages.filter((m) => m.conversation_id === conversation?.id).length).toBeGreaterThan(3);
+  const propertyIds = new Set(seed.properties.map((p) => p.id));
+  for (const lead of seed.leads) {
+    if (lead.property_id) expect(propertyIds.has(lead.property_id)).toBe(true);
+    expect(lead.phone).toMatch(/^\+380 00 000 00 0\d$/);
+    if (lead.email) expect(lead.email.endsWith("@example.com")).toBe(true);
   }
-};
+});
 
-const supabaseReachable = await probeSupabase();
+describe(`assistant cleanup: ${PAYLOAD_SUITE}`, () => {
+  it("deletes conversations older than the cutoff with their messages, and keeps the lead", async () => {
+    const { drivers } = await openPayload();
+    const { getCms } = await import("./payload/client");
+    const cms = await getCms();
+    const { id: leadId } = await newLead(drivers, { kind: "ai" });
+    const old = await drivers.assistant.createConversation({});
+    const young = await drivers.assistant.createConversation({});
+    await drivers.assistant.appendMessages(old.id, [{ role: "user", content: "old" }]);
+    await drivers.assistant.appendMessages(young.id, [{ role: "user", content: "young" }]);
+    await drivers.assistant.setConversationLead(old.id, leadId);
+    await cms.db.updateOne({
+      collection: "ai-conversations",
+      id: old.id,
+      data: { createdAt: new Date(Date.now() - 400 * DAY).toISOString() },
+    });
 
-runWriteContract(
-  "supabase (local database)",
-  // Loaded lazily so a missing database never touches the Supabase client.
-  async () => ({
-    leads: (await import("./supabase/leads")).supabaseLeadsDriver,
-    assistant: (await import("./supabase/assistant")).supabaseAssistantDriver,
-  }),
-  !supabaseReachable,
-);
+    const deleted = await drivers.assistant.deleteConversationsBefore(new Date(Date.now() - 399 * DAY).toISOString());
+    expect(deleted).toBe(1);
+    expect(await drivers.assistant.fetchConversation(old.id)).toBeNull();
+    expect((await cms.count({ collection: "ai-messages", where: { conversation: { equals: old.id } } })).totalDocs).toBe(0);
+    expect(await drivers.assistant.fetchConversation(young.id)).not.toBeNull();
+    expect(await drivers.leads.fetchLeadForDelivery(leadId)).not.toBeNull();
+    expect(await drivers.assistant.findLeadConversationId(leadId)).toBeNull();
+    await cms.delete({ collection: "ai-conversations", where: { id: { equals: young.id } } });
+  });
+});

@@ -153,7 +153,7 @@ describe("buildTelegramText", () => {
 
   it("ends with the admin link to the lead", () => {
     const text = buildTelegramText(lead({ id: "abc-1" }), SITE);
-    expect(text.split("\n").at(-1)).toBe("Відкрити в адмінці: https://diplomathall.example/admin/leads/abc-1");
+    expect(text.split("\n").at(-1)).toBe("Відкрити в адмінці: https://diplomathall.example/admin/collections/leads/abc-1");
   });
 
   it("omits the number for an admin property", () => {
@@ -188,7 +188,7 @@ describe("buildDeliveryAlertText", () => {
       "<b>Заявка не дійшла до Plektan</b>",
       "Ім'я: Іван",
       "Телефон: +380501234567",
-      "Відкрити в адмінці: https://diplomathall.example/admin/leads/abc-1",
+      "Відкрити в адмінці: https://diplomathall.example/admin/collections/leads/abc-1",
     ]);
   });
 

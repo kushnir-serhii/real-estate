@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 import { photoSrcSet } from "@/lib/photos/photo-src-set";
 import { photoUrl } from "@/lib/photos/photo-url";
 import { FavoriteButton } from "@/features/favorites/favorite-button";
+import { amenitiesOf } from "@/lib/db/property-amenities";
 import { CardPhotoSlider, type CardPhotoSlide } from "./card-photo-slider";
+import { PropertyAmenities } from "./property-amenities";
 import { DEAL_LABELS, PROPERTY_TYPE_LABELS } from "./property-labels";
 
 type PropertyCardProps = {
@@ -165,6 +167,7 @@ export const PropertyCard = ({
               ))}
             </ul>
           )}
+          <PropertyAmenities amenities={amenitiesOf(property)} />
           {published && (
             <p className={cn("text-sm text-muted-foreground", facts.length === 0 && "mt-auto pt-3")}>
               Опубліковано <time dateTime={property.published_at ?? undefined}>{published}</time>

@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 
 // Usage (from the repo root): SPEC=001 ROUTES=root,design pnpm ui-check
 // Routes go without the leading slash (Git Bash rewrites "/x" into a Windows path); "root" is "/".
-// Admin routes: on the demo driver the check uses the one-click demo sign-in; with a local Supabase set
-// UI_CHECK_EMAIL / UI_CHECK_PASSWORD (local seed admin) to sign in first.
+// Admin routes: the SQLite demo's sign-in form is prefilled; against Postgres set
+// UI_CHECK_EMAIL / UI_CHECK_PASSWORD (a staff account) to sign in first.
 // Without ROUTES the default list below is checked. Screenshots: e2e/screenshots/<SPEC>/<route>-<viewport>-<theme>.png
 
 const DEFAULT_ROUTES = ['/', '/design']
@@ -56,20 +56,20 @@ for (const route of ROUTES) {
           }
         }, theme)
 
-        // admin routes: sign in first when credentials are given (local seed admin)
+        // admin routes: sign in first (the demo form is prefilled; credentials override it)
         const email = process.env.UI_CHECK_EMAIL
         const password = process.env.UI_CHECK_PASSWORD
-        if (route.startsWith('/admin') && route !== '/admin/sign-in' && email && password) {
-          await page.goto('/admin/sign-in')
-          await page.getByLabel('Email').fill(email)
-          await page.getByLabel('Пароль').fill(password)
-          await page.getByRole('button', { name: 'Увійти' }).click()
-          await page.waitForURL((url) => !url.pathname.startsWith('/admin/sign-in'))
-        } else if (route.startsWith('/admin') && route !== '/admin/sign-in') {
-          // demo driver: one-click sign-in, no password
-          await page.goto('/admin/sign-in')
-          await page.getByRole('button', { name: 'Увійти як демо-адміністратор' }).click()
-          await page.waitForURL((url) => !url.pathname.startsWith('/admin/sign-in'))
+        if (route.startsWith('/admin') && route !== '/admin/login') {
+          await page.goto('/admin/login')
+          // A signed-in session is sent straight on to the dashboard.
+          if (new URL(page.url()).pathname === '/admin/login') {
+            if (email && password) {
+              await page.locator('input[name="email"]').fill(email)
+              await page.locator('input[name="password"]').fill(password)
+            }
+            await page.locator('form button[type="submit"]').click()
+            await page.waitForURL((url) => url.pathname !== '/admin/login')
+          }
         }
 
         await page.goto(route)

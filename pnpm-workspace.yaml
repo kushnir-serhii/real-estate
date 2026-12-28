@@ -1,16 +1,15 @@
-# Flat node_modules: the OpenNext build copies node_modules, and pnpm's symlinks fail on Windows without Developer Mode (EPERM).
+# Flat node_modules: pnpm's symlinks fail on Windows without Developer Mode (EPERM).
 nodeLinker: hoisted
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
 onlyBuiltDependencies:
-  - workerd
   - esbuild
-  - supabase
 # Security floors for transitive packages (pnpm audit). Drop a line once the parent asks for the fixed version itself.
 overrides:
   vite: ^8.3.7
   "terser@^5": ^5.51.3
-  # Only the Supabase CLI 2.x installer uses tar (a checksum-verified archive). Its script breaks on tar 8, and installing
-  # CLI 3.x crashes pnpm 10 (out of memory), so the advisories fixed only in tar 8 stay open. Retry CLI 3.x later.
-  "supabase>tar": ^7.5.24
+  # Payload's admin code editor (monaco-editor) pins an old DOMPurify.
+  dompurify: ^3.5.0
+  # drizzle-kit (inside the Payload database adapters) still loads esbuild 0.18 through the retired @esbuild-kit.
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0

@@ -70,12 +70,13 @@ Same as 022: Payload collections, Postgres behind `DATABASE_URL` (`postgres://�
   - [ ] port 5432 is not reachable from outside; 80/443 answer only via Cloudflare.
 
 ### [ ] 2. Deploy from GitHub
-- **Build:** GitHub Actions: build image → GHCR → SSH deploy → health check; rollback to the previous tag.
+- **Build:** GitHub Actions: build image → GHCR → SSH deploy → health check; rollback to the previous tag. The image is built without a database (the VPS Postgres isn't reachable from Actions, port 5432 stays closed): a build flag turns off prerendering of data pages, so they render on the server from the real database on first request and are cached (ISR); a guard fails a production image build that would bake in SQLite demo data.
 - **Files:** `.github/workflows/deploy-hostpro.yml`
 - **Agent:** backend · **Model:** sonnet
 - **Accept:**
   - [ ] a push to `main` deploys without building on the server.
   - [ ] rollback to the previous image takes one command.
+  - [ ] the image holds no demo data: the first request after a deploy renders pages from the production database.
 
 ### [ ] 3. Cloudflare in front
 - **Build:** proxied DNS, SSL Full (strict) with the Origin Certificate, secret header (Transform Rule) checked in middleware, Access on `/admin`, WAF + rate limits on `/api/*` and forms, cache rules for `/_next/static/*` and photos only.
@@ -117,3 +118,4 @@ Same as 022: Payload collections, Postgres behind `DATABASE_URL` (`postgres://�
 | --- | --- | --- | --- |
 | 2026-11-16 | — | spec drafted | possible alternative to 022 slice 6b; HostPro support answers recorded |
 | 2026-12-17 | — | chosen as the production target | client wants HostPro; replaces 022 slice 6b; backups changed to a daily dump on disk (decision of 2026-11-17); monitoring detailed |
+| 2026-12-28 | — | image build decided | built without a database: no prerender of data pages, rendered on first request from the VPS Postgres + ISR; build guard against SQLite data in a production image (user's choice; building on the VPS or opening Postgres to Actions rejected) |
