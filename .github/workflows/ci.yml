@@ -62,7 +62,8 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_PASSWORD: postgres
+          # No password: the database lives only inside this job, and secret scanners flag even a throwaway one.
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: cms
         ports:
           - 5432:5432
@@ -72,9 +73,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # A throwaway database in this job: not secrets.
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/cms
-      PAYLOAD_SECRET: ci-throwaway-secret
+      DATABASE_URL: postgres://postgres@localhost:5432/cms
       PAYLOAD_CONTRACT_DB: postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +82,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: One-off session secret
+        run: echo "PAYLOAD_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - name: Migrations and demo data
         run: |
