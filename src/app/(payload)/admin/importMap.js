@@ -1,6 +1,7 @@
 import { PropertyModeNote as PropertyModeNote_8e05347212617a763be2d76f6fe87d50 } from '../../../features/cms/properties/property-mode-note'
 import { PhotoOrder as PhotoOrder_27a116fe2cf827ac797894b12673da2c } from '../../../features/cms/properties/photo-order'
 import { CodeSelectField as CodeSelectField_93fd8b2a69e66964d175264de1b21656 } from '../../../features/cms/properties/code-select-field'
+import { PlaceSelectField as PlaceSelectField_d89cd8e862895091c7e26d912eb7972c } from '../../../features/cms/properties/place-select-field'
 import { PropertyCoordinatesNote as PropertyCoordinatesNote_b003bd730680c795c3c964897ae6de95 } from '../../../features/cms/properties/property-coordinates-note'
 import { SeoHint as SeoHint_e03754cb43ee733434e9063b3fbe089c } from '../../../features/cms/seo/seo-hint'
 import { PropertyPublishCheck as PropertyPublishCheck_d1702845c402a7a33dd850c55b00ea85 } from '../../../features/cms/properties/property-publish-check'
@@ -27,6 +28,7 @@ export const importMap = {
   "/features/cms/properties/property-mode-note#PropertyModeNote": PropertyModeNote_8e05347212617a763be2d76f6fe87d50,
   "/features/cms/properties/photo-order#PhotoOrder": PhotoOrder_27a116fe2cf827ac797894b12673da2c,
   "/features/cms/properties/code-select-field#CodeSelectField": CodeSelectField_93fd8b2a69e66964d175264de1b21656,
+  "/features/cms/properties/place-select-field#PlaceSelectField": PlaceSelectField_d89cd8e862895091c7e26d912eb7972c,
   "/features/cms/properties/property-coordinates-note#PropertyCoordinatesNote": PropertyCoordinatesNote_b003bd730680c795c3c964897ae6de95,
   "/features/cms/seo/seo-hint#SeoHint": SeoHint_e03754cb43ee733434e9063b3fbe089c,
   "/features/cms/properties/property-publish-check#PropertyPublishCheck": PropertyPublishCheck_d1702845c402a7a33dd850c55b00ea85,

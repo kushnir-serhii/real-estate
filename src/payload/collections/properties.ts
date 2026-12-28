@@ -1,5 +1,6 @@
 import type { CollectionConfig, Field } from "payload";
 
+import { AMENITY_COLUMNS, amenityApplies, type Amenity } from "../../lib/db/property-amenities";
 import { SOLD_PAGE_DAYS } from "../../lib/db/property-query";
 import { CURRENCIES, DEALS, PROPERTY_LIMITS, PROPERTY_TYPES } from "../../lib/db/property-values";
 import { staffField, staffOnly, staffOr } from "../access";
@@ -26,7 +27,7 @@ const STATUS_LABELS = { published: "Опубліковано", hidden: "Прих
 // Columns the public never read (`raw`, `house`) and the internal link to the agent.
 const staffRead = { read: staffField };
 
-// The catalogue's data: in Plektan mode it is read-only (only the search texts and «Ексклюзив» stay editable).
+// The catalogue's data: in Plektan mode it is read-only (the search texts, «Ексклюзив», the signs and the neighbourhood stay editable).
 const content = { create: staffFieldInAdminMode, update: staffFieldInAdminMode };
 // Written by the server alone (hooks and the sync).
 const serverOnly = { create: () => false, update: () => false };
@@ -34,6 +35,20 @@ const serverOnly = { create: () => false, update: () => false };
 /** A Plektan code picked from a list with Ukrainian names; the column stays text (`code-select-field.tsx`). */
 const codeSelect = (list: "prop_kind" | "repair" | "wall_material" | "housing_class") => ({
   components: { Field: { path: "/features/cms/properties/code-select-field#CodeSelectField", clientProps: { list } } },
+});
+
+const placeSelect = (list: "microdistrict" | "metro") => ({
+  components: { Field: { path: "/features/cms/properties/place-select-field#PlaceSelectField", clientProps: { list } } },
+});
+
+/** A sign of the property: no source knows it, so staff set it in both modes and the sync never writes it. */
+const amenityField = (amenity: Amenity, label: string, description: string): Field => ({
+  name: AMENITY_COLUMNS[amenity],
+  type: "checkbox",
+  label,
+  required: true,
+  defaultValue: false,
+  admin: { description, condition: (data) => amenityApplies(amenity, data) },
 });
 
 const seoHint = (kind: "title" | "description", limit: number, emptyText: string) => ({
@@ -154,11 +169,16 @@ export const Properties: CollectionConfig = {
       ],
     },
     { name: "is_newbuilding", type: "checkbox", label: "Новобудова", required: true, defaultValue: false, access: content },
+    amenityField("eoselya", "Підходить під «єОселя»", "Лише продаж квартир і будинків. Перевірте площу, ціну за м² і вік будинку за чинними умовами програми."),
+    amenityField("shelter", "Є укриття", "У будинку або на його території."),
+    amenityField("backup_power", "Є резервне живлення", "Генератор, акумулятори або інвертор працюють, коли немає світла."),
     {
       type: "row",
       fields: [
         { name: "locality", type: "text", label: "Населений пункт", access: content },
         { name: "district", type: "text", label: "Район", index: true, access: content },
+        { name: "microdistrict", type: "text", label: "Мікрорайон", index: true, admin: placeSelect("microdistrict") },
+        { name: "metro", type: "text", label: "Найближче метро", index: true, access: content, admin: placeSelect("metro") },
         { name: "street", type: "text", label: "Вулиця", access: content },
         { name: "house", type: "text", label: "Номер будинку (не видно на сайті)", access: { ...staffRead, ...content } },
       ],

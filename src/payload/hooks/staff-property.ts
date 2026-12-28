@@ -1,6 +1,7 @@
 // Relative imports only: the Payload CLI loads this file too.
 import { ValidationError, type CollectionBeforeChangeHook, type PayloadRequest } from "payload";
 
+import { AMENITIES, AMENITY_COLUMNS, amenityApplies } from "../../lib/db/property-amenities";
 import { derivePrice, planGeocode, type AddressState } from "../../lib/db/property-derive";
 import {
   HOUSING_CLASSES,
@@ -28,6 +29,8 @@ const TEXT_FIELDS = [
   ["description", PROPERTY_LIMITS.description],
   ["locality", PROPERTY_LIMITS.address],
   ["district", PROPERTY_LIMITS.address],
+  ["microdistrict", PROPERTY_LIMITS.address],
+  ["metro", PROPERTY_LIMITS.address],
   ["street", PROPERTY_LIMITS.address],
   ["house", PROPERTY_LIMITS.address],
   ["seo_title", PROPERTY_LIMITS.seoTitle],
@@ -146,6 +149,12 @@ export const applyStaffPropertyRules: CollectionBeforeChangeHook<Property> = asy
     if (totalDocs === 0) errors.push({ path: "agent", message: "Агента не знайдено. Оберіть іншого." });
   }
   if (errors.length > 0) throw new ValidationError({ collection: "properties", errors, req });
+
+  // A sign that doesn't fit the deal or the type is hidden in the form: it must not stay on unseen.
+  for (const amenity of AMENITIES) {
+    const column = AMENITY_COLUMNS[amenity];
+    if (next[column] && !amenityApplies(amenity, next)) input[column] = false;
+  }
 
   // The address of the page follows the title until the first publish, then never changes (it is in Google's index).
   if (!original?.published_at && next.title && (!original?.slug || changed("title"))) input.slug = createSlug(next.title);

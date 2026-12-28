@@ -195,8 +195,22 @@ export interface Property {
   wall_material?: string | null;
   housing_class?: string | null;
   is_newbuilding: boolean;
+  /**
+   * Лише продаж квартир і будинків. Перевірте площу, ціну за м² і вік будинку за чинними умовами програми.
+   */
+  is_eoselya?: boolean | null;
+  /**
+   * У будинку або на його території.
+   */
+  has_shelter?: boolean | null;
+  /**
+   * Генератор, акумулятори або інвертор працюють, коли немає світла.
+   */
+  has_backup_power?: boolean | null;
   locality?: string | null;
   district?: string | null;
+  microdistrict?: string | null;
+  metro?: string | null;
   street?: string | null;
   house?: string | null;
   lat?: number | null;
@@ -749,8 +763,13 @@ export interface PropertiesSelect<T extends boolean = true> {
   wall_material?: T;
   housing_class?: T;
   is_newbuilding?: T;
+  is_eoselya?: T;
+  has_shelter?: T;
+  has_backup_power?: T;
   locality?: T;
   district?: T;
+  microdistrict?: T;
+  metro?: T;
   street?: T;
   house?: T;
   lat?: T;

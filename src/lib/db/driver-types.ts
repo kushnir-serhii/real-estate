@@ -30,6 +30,7 @@ import type {
   PropertyBySlug,
   PropertyFilters,
   PropertyPage,
+  PublishedPlaces,
   PublishedProperty,
   SimilarTo,
   SitemapProperty,
@@ -58,7 +59,8 @@ export type PropertiesDriver = {
   fetchSimilarProperties: (target: SimilarTo) => Promise<PublishedProperty[]>;
   /** Up to `limit` published properties for the home collection: `is_exclusive` ones first (newest first), then the most expensive published sale ones. */
   fetchExclusiveProperties: (limit: number) => Promise<PublishedProperty[]>;
-  fetchPublishedDistricts: () => Promise<string[]>;
+  /** Distinct districts, neighbourhoods and metro stations of published properties, each sorted for Ukrainian. */
+  fetchPublishedPlaces: () => Promise<PublishedPlaces>;
   fetchSitemapProperties: () => Promise<SitemapProperty[]>;
 };
 

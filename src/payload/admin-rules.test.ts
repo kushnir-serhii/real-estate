@@ -60,6 +60,34 @@ afterAll(async () => {
   await close?.();
 }, 30_000);
 
+describe("properties: signs and places (spec 025)", () => {
+  it("drops a sign that does not fit the deal or the type", async () => {
+    const signs = { is_eoselya: true, has_shelter: true, has_backup_power: true };
+    const flat = await payload.create({ collection: "properties", data: form(signs), ...as(realtor) });
+    expect(flat).toMatchObject(signs);
+    const rent = await payload.update({ collection: "properties", id: flat.id, data: { deal: "rent_long" }, ...as(realtor) });
+    expect(rent).toMatchObject({ is_eoselya: false, has_shelter: true, has_backup_power: true });
+    const plot = await payload.create({ collection: "properties", data: form({ ...signs, property_type: "plot" }), ...as(realtor) });
+    expect(plot).toMatchObject({ is_eoselya: false, has_shelter: false, has_backup_power: false });
+  });
+
+  it("in Plektan mode staff still set the signs and the neighbourhood, not the metro station", async () => {
+    const doc = await payload.create({ collection: "properties", data: form({ metro: "Мінська" }), ...as(realtor) });
+    await setSource("plektan");
+    try {
+      const saved = await payload.update({
+        collection: "properties",
+        id: doc.id,
+        data: { has_shelter: true, microdistrict: " Оболонь ", metro: "Позняки" },
+        ...as(realtor),
+      });
+      expect(saved).toMatchObject({ has_shelter: true, microdistrict: "Оболонь", metro: "Мінська" });
+    } finally {
+      await setSource("admin");
+    }
+  });
+});
+
 describe("properties: the site keeps the catalogue", () => {
   it("builds the address, the dollar price and the price per m² of a new draft", async () => {
     const doc = await payload.create({

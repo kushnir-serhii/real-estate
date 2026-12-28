@@ -20,7 +20,7 @@ import { CatalogResults } from "@/features/catalog/catalog-results";
 import { CatalogSort } from "@/features/catalog/catalog-sort";
 import { CatalogViewToggle } from "@/features/catalog/catalog-view-toggle";
 import { FiltersSheet } from "@/features/catalog/filters-sheet";
-import { loadDistrictOptions } from "@/features/catalog/load-district-options";
+import { loadPlaceOptions } from "@/features/catalog/load-place-options";
 import { CATALOG_PAGE } from "@/constants/inner-pages";
 import { breadcrumbSchema, HOME_CRUMB } from "@/features/seo/schemas";
 import { getExchangeRates } from "@/lib/db/settings";
@@ -48,7 +48,7 @@ const CatalogPage = async ({ searchParams }: CatalogPageProps) => {
   const state = parseCatalogState(params);
   // Clean shareable URL after a form submit; `redirect` replaces the history entry, so back still works.
   if (hasEmptyValues(params)) redirect(catalogHref(state));
-  const [rates, districts] = await Promise.all([getExchangeRates(), loadDistrictOptions()]);
+  const [rates, places] = await Promise.all([getExchangeRates(), loadPlaceOptions()]);
   const filters = toPropertyFilters(state, rates);
   // Remount uncontrolled forms (and close the sheet) when the URL changes.
   const query = catalogQuery(state);
@@ -76,7 +76,7 @@ const CatalogPage = async ({ searchParams }: CatalogPageProps) => {
             <CatalogFiltersForm
               key={query}
               state={state}
-              districts={districts}
+              places={places}
               idPrefix="filters-side"
               stickyActions="side"
             />
@@ -87,7 +87,7 @@ const CatalogPage = async ({ searchParams }: CatalogPageProps) => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="lg:hidden">
               <FiltersSheet key={query} activeCount={activeCount}>
-                <CatalogFiltersForm state={state} districts={districts} idPrefix="filters-sheet" stickyActions="sheet" />
+                <CatalogFiltersForm state={state} places={places} idPrefix="filters-sheet" stickyActions="sheet" />
               </FiltersSheet>
             </div>
             <div className="ml-auto flex items-center gap-2">
@@ -101,7 +101,7 @@ const CatalogPage = async ({ searchParams }: CatalogPageProps) => {
               Not a <noscript> itself: streamed React content inside it has no placeholders in the DOM, so `$RS` throws. */}
           <div className="nojs-only hidden">
             <div className="rounded-2xl bg-card p-5 ring-1 ring-foreground/10 lg:hidden">
-              <CatalogFiltersForm state={state} districts={districts} idPrefix="filters-nojs" />
+              <CatalogFiltersForm state={state} places={places} idPrefix="filters-nojs" />
             </div>
           </div>
 

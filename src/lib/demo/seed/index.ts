@@ -1,9 +1,11 @@
 import { DEMO_VISITOR } from "../visitor-session";
+import type { Amenity } from "../../db/property-amenities";
 import type { PostRow, PropertyRow } from "../../db/rows";
 import type { DemoData } from "./types";
 import { SEED_AGENT_KEYS, SEED_AGENTS } from "./agents";
 import { buildSeedLeads } from "./leads";
 import { SEED_PAGES } from "./pages";
+import { SEED_PLACES } from "./places";
 import { SEED_POSTS } from "./posts";
 import { SEED_PHOTO_FILES, SEED_PHOTO_SETS } from "./photos";
 import { EXTRA_PHOTO_SETS, EXTRA_SEED_PROPERTIES } from "./extra-properties";
@@ -52,10 +54,17 @@ export const buildDemoSeed = (now: number): DemoData => {
   const properties = [...SEED_PROPERTIES, ...EXTRA_SEED_PROPERTIES].map(({ agent, publishedDaysAgo, hiddenDaysAgo, ...fields }, index): PropertyRow => {
     const publishedAt = publishedDaysAgo === null ? null : daysAgo(now, publishedDaysAgo);
     const { price_amount, area_total } = fields;
+    const place = SEED_PLACES[fields.slug];
+    const marked = (amenity: Amenity) => place?.amenities?.includes(amenity) ?? false;
     return {
       ...fields,
       id: propertyId(index),
       is_exclusive: EXCLUSIVE_SEED_SLUGS.has(fields.slug),
+      is_eoselya: marked("eoselya"),
+      has_shelter: marked("shelter"),
+      has_backup_power: marked("backup_power"),
+      microdistrict: place?.microdistrict ?? null,
+      metro: place?.metro ?? null,
       agent_id: agent ? SEED_AGENTS[agent].id : null,
       price_usd: toUsd(price_amount, fields.currency),
       price_per_m2: price_amount !== null && area_total !== null && area_total > 0 ? Math.round(price_amount / area_total) : null,
@@ -71,6 +80,9 @@ export const buildDemoSeed = (now: number): DemoData => {
   const idBySlug = new Map(properties.map((p) => [p.slug, p.id]));
   for (const slug of EXCLUSIVE_SEED_SLUGS) {
     if (!idBySlug.has(slug)) throw new Error(`Demo seed: exclusive flag for unknown property "${slug}"`);
+  }
+  for (const slug of Object.keys(SEED_PLACES)) {
+    if (!idBySlug.has(slug)) throw new Error(`Demo seed: place of unknown property "${slug}"`);
   }
   let photoIndex = 0;
   const property_photos = Object.entries({ ...SEED_PHOTO_SETS, ...EXTRA_PHOTO_SETS }).flatMap(([slug, files]) => {

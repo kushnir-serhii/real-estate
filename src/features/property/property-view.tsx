@@ -10,6 +10,7 @@ import { breadcrumbSchema, CATALOG_CRUMB, HOME_CRUMB, propertySchema } from "@/f
 import { getSiteUrl } from "@/lib/site-url";
 import { DEAL_LABELS, PROPERTY_TYPE_LABELS } from "@/features/properties/property-labels";
 import type { PublishedProperty } from "@/lib/db/properties";
+import { amenitiesOf } from "@/lib/db/property-amenities";
 import { largestPhotoUrl, photoSrcSet, smallestPhotoUrl } from "@/lib/photos/photo-src-set";
 import { photoUrl } from "@/lib/photos/photo-url";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,10 @@ export const PropertyView = ({ property }: PropertyViewProps) => {
             />
           </header>
 
-          <PropertyFacts rows={factRows(property)} />
+          <PropertyFacts
+            rows={factRows(property)}
+            note={amenitiesOf(property).includes("eoselya") ? PROPERTY_PAGE.eoselyaNote : undefined}
+          />
           <PropertyDescription text={property.description} />
           <PropertyLocation text={location} coordinates={mapCoordinates(property)} />
         </div>

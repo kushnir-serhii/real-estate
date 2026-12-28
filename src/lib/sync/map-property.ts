@@ -32,6 +32,11 @@ export type MappedPropertyRow = Partial<
     | "id"
     | "slug"
     | "status"
+    // Staff mark these by hand (spec 025): Plektan has no field for them.
+    | "is_eoselya"
+    | "has_shelter"
+    | "has_backup_power"
+    | "microdistrict"
     | "published_at"
     | "agent_id"
     | "lat"
@@ -181,6 +186,7 @@ export const mapProperty = (
     is_newbuilding: item.is_newbuilding,
     locality,
     district,
+    metro: orNull(item.subway_station),
     street: orNull(item.street),
     house: orNull(view?.housestr),
     title: buildPropertyTitle({

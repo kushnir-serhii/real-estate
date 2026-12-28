@@ -15,8 +15,9 @@ import type { SearchPropertiesDeps } from "./search-properties-tool";
 const RATES: ExchangeRates = { UAH: 40, EUR: 0.9 };
 const DISTRICTS = ["Печерський", "Шевченківський", "Оболонь"];
 
-const search = (args: unknown, districts: readonly string[] = DISTRICTS) =>
-  buildSearch(searchPropertiesArgsSchema.parse(args), districts, RATES);
+const PLACES = { district: DISTRICTS, microdistrict: ["Поділ", "Позняки"], metro: ["Мінська", "Позняки", "Печерська"] };
+
+const search = (args: unknown) => buildSearch(searchPropertiesArgsSchema.parse(args), PLACES, RATES);
 
 const property = (n: number, overrides: Partial<PublishedProperty> = {}): PublishedProperty =>
   // as: a test fixture; only the fields the tool reads are filled in
@@ -45,7 +46,7 @@ const depsOf = (items: PublishedProperty[], total = items.length) => {
   const deps: SearchPropertiesDeps = {
     getProperties,
     getRates: async () => RATES,
-    getDistricts: async () => DISTRICTS,
+    getPlaces: async () => PLACES,
   };
   return { deps, getProperties };
 };
@@ -95,6 +96,18 @@ describe("buildSearch", () => {
     expect(result.filters.district).toEqual(["Печерський"]);
     expect(result.ignoredDistrict).toBeNull();
     expect(result.catalogUrl).toBe(`/catalog?district=${encodeURIComponent("Печерський")}`);
+  });
+
+  it("finds a neighbourhood or a metro station and passes the signs on", () => {
+    expect(search({ district: "Поділ" }).filters.microdistrict).toEqual(["Поділ"]);
+    expect(search({ district: "Мінська" }).filters.metro).toEqual(["Мінська"]);
+    // the same name in two lists: «метро» decides
+    expect(search({ district: "Позняки" }).filters).toMatchObject({ microdistrict: ["Позняки"] });
+    expect(search({ district: "метро Позняки" }).filters).toMatchObject({ metro: ["Позняки"] });
+    expect(search({ district: "метро Печерська" }).filters.metro).toEqual(["Печерська"]);
+    const { filters, catalogUrl } = search({ amenities: ["shelter", "backup_power"] });
+    expect(filters.amenities).toEqual(["shelter", "backup_power"]);
+    expect(catalogUrl).toBe("/catalog?amenities=shelter&amenities=backup_power");
   });
 
   it("ignores an unknown district and reports it", () => {
@@ -232,7 +245,7 @@ describe("runSearchProperties", () => {
         throw new Error("db down");
       },
       getRates: async () => RATES,
-      getDistricts: async () => [],
+      getPlaces: async () => ({ district: [], microdistrict: [], metro: [] }),
     };
     const outcome = await runSearchProperties("{}", deps);
     expect(JSON.parse(outcome.content).error).toBe("search_failed");

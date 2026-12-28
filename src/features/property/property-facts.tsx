@@ -1,22 +1,28 @@
 import {
   Award,
+  BatteryCharging,
   BedDouble,
   BrickWall,
   Building2,
   Home,
   Info,
+  Landmark,
   Layers,
   LandPlot,
+  MapPin,
   PaintRoller,
   Ruler,
+  ShieldCheck,
   Sparkles,
+  TrainFront,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { PROPERTY_PAGE } from "@/constants/inner-pages";
+import { AMENITY_LABELS } from "@/features/properties/property-labels";
 import type { FactRow } from "./property-details";
 
-type PropertyFactsProps = { rows: FactRow[] };
+type PropertyFactsProps = { rows: FactRow[]; note?: string };
 
 // Keyed by the row labels from `factRows`; an unknown label falls back to the info icon.
 const ICONS: Record<string, LucideIcon> = {
@@ -32,9 +38,14 @@ const ICONS: Record<string, LucideIcon> = {
   Стіни: BrickWall,
   "Клас житла": Award,
   Новобудова: Sparkles,
+  Мікрорайон: MapPin,
+  Метро: TrainFront,
+  [AMENITY_LABELS.eoselya]: Landmark,
+  [AMENITY_LABELS.shelter]: ShieldCheck,
+  [AMENITY_LABELS.backup_power]: BatteryCharging,
 };
 
-export const PropertyFacts = ({ rows }: PropertyFactsProps) => {
+export const PropertyFacts = ({ rows, note }: PropertyFactsProps) => {
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="property-facts-title">
@@ -64,6 +75,7 @@ export const PropertyFacts = ({ rows }: PropertyFactsProps) => {
           );
         })}
       </dl>
+      {note && <p className="mt-3 text-sm text-muted-foreground">{note}</p>}
     </section>
   );
 };

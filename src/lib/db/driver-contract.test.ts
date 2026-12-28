@@ -104,11 +104,13 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
         ]);
       });
 
-      it("districts: distinct, published only", async () => {
-        const expected = [...new Set(published.map((r) => r.district?.trim()).filter((x): x is string => Boolean(x)))];
-        const districts = await d.properties.fetchPublishedDistricts();
-        expect([...districts].sort()).toEqual([...expected].sort());
-        expect(new Set(districts).size).toBe(districts.length);
+      it("places: distinct, published only", async () => {
+        const places = await d.properties.fetchPublishedPlaces();
+        for (const column of ["district", "microdistrict", "metro"] as const) {
+          const expected = [...new Set(published.map((r) => r[column]?.trim()).filter((x): x is string => Boolean(x)))];
+          expect(expected.length).toBeGreaterThan(0);
+          expect([...places[column]].sort()).toEqual([...expected].sort());
+        }
       });
 
       it("sitemap: slugs of the published properties only", async () => {
@@ -156,6 +158,24 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
           name: "district (several)",
           input: { district: ["Подільський", "Печерський"] },
           predicate: (r) => r.district === "Подільський" || r.district === "Печерський",
+        },
+        {
+          name: "places of different kinds add up",
+          input: { district: ["Печерський"], microdistrict: ["Поділ"], metro: ["Мінська", "Позняки"] },
+          predicate: (r) =>
+            r.district === "Печерський" || r.microdistrict === "Поділ" || r.metro === "Мінська" || r.metro === "Позняки",
+        },
+        { name: "єОселя", input: { amenities: ["eoselya"] }, predicate: (r) => r.is_eoselya },
+        { name: "shelter", input: { amenities: ["shelter"] }, predicate: (r) => r.has_shelter },
+        { name: "backup power", input: { amenities: ["backup_power"] }, predicate: (r) => r.has_backup_power },
+        {
+          name: "all signs and a place together",
+          input: { amenities: ["eoselya", "shelter", "backup_power"], microdistrict: ["Позняки", "Печерськ"] },
+          predicate: (r) =>
+            r.is_eoselya &&
+            r.has_shelter &&
+            r.has_backup_power &&
+            (r.microdistrict === "Позняки" || r.microdistrict === "Печерськ"),
         },
         {
           name: "combined",

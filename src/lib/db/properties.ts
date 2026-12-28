@@ -12,6 +12,7 @@ import type {
   PropertyBySlug,
   PropertyFilters,
   PropertyPage,
+  PublishedPlaces,
   PublishedProperty,
   SimilarTo,
   SitemapProperty,
@@ -103,11 +104,11 @@ export const getExclusiveProperties = (limit: number = EXCLUSIVE_LIMIT): Promise
     { tags: [CACHE_TAGS.properties] },
   )(limit);
 
-/** Distinct districts of published properties, sorted for Ukrainian. Cached under `properties`. */
-export const getPublishedDistricts = (): Promise<string[]> =>
+/** Districts, neighbourhoods and metro stations of published properties, sorted for Ukrainian. Cached under `properties`. */
+export const getPublishedPlaces = (): Promise<PublishedPlaces> =>
   unstable_cache(
-    async () => (await loadDriver()).fetchPublishedDistricts(),
-    ["published-districts", getCacheScope()],
+    async () => (await loadDriver()).fetchPublishedPlaces(),
+    ["published-places", getCacheScope()],
     { tags: [CACHE_TAGS.properties] },
   )();
 

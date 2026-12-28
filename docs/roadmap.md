@@ -32,6 +32,7 @@ What belongs to each stage: [reference/stack.md](reference/stack.md) → «Фу�
 | 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | done | 021 |
 | 023 | [Production on a HostPro VPS](specs/023-hostpro-vps.md) | draft | 022 |
 | 024 | [Visitor sign-in with Google on Payload](specs/024-google-sign-in-payload.md) | draft | 022 |
+| 025 | [Catalog: єОселя, shelter, backup power, neighbourhoods and metro](specs/025-amenities-and-places.md) | done | 022 |
 
 Statuses: `draft` → `ready` → `in-progress` → `done` (meaning in [process.md](process.md#statuses)). The status here and in the spec's header must match.
 
@@ -58,6 +59,7 @@ Read top to bottom; the next spec is the first one that isn't `done`. Specs in o
 | 15 | 021 |
 | 16 | 019 |
 | 17 | 022 |
+| 18 | 025 |
 
 - 020 is optional and not in a wave: add it when visitors without Google need accounts.
 - 022 is approved (2026-12-28); 023 waits for the client to pay for the VPS. Real Google sign-in on Payload is spec 024 (draft; Google only, no mail service), built after 022.

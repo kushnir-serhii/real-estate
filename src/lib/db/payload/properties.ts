@@ -2,6 +2,7 @@ import "server-only";
 import type { Where } from "payload";
 import type { Agent, AgentPhoto, Property, PropertyPhoto as PhotoDoc } from "@/payload-types";
 import type { PropertiesDriver } from "../driver-types";
+import { AMENITY_COLUMNS, EOSELYA_TYPES } from "../property-amenities";
 import { PAGE_SIZE, SIMILAR_LIMIT, SIMILAR_PRICE_RANGE, SITEMAP_MAX_PROPERTIES, SOLD_PAGE_MS } from "../property-query";
 import type {
   FavoriteProperty,
@@ -31,6 +32,9 @@ const PUBLIC_SELECT = {
   prop_kind: true,
   price_amount: true,
   is_exclusive: true,
+  is_eoselya: true,
+  has_shelter: true,
+  has_backup_power: true,
   currency: true,
   price_usd: true,
   price_per_m2: true,
@@ -47,6 +51,8 @@ const PUBLIC_SELECT = {
   is_newbuilding: true,
   locality: true,
   district: true,
+  microdistrict: true,
+  metro: true,
   street: true,
   lat: true,
   lng: true,
@@ -98,6 +104,9 @@ const toPublished = (doc: PublicDoc, agent: PropertyAgent | null): PublishedProp
   prop_kind: doc.prop_kind ?? null,
   price_amount: doc.price_amount ?? null,
   is_exclusive: doc.is_exclusive,
+  is_eoselya: doc.is_eoselya ?? false,
+  has_shelter: doc.has_shelter ?? false,
+  has_backup_power: doc.has_backup_power ?? false,
   currency: doc.currency ?? null,
   price_usd: doc.price_usd ?? null,
   price_per_m2: doc.price_per_m2 ?? null,
@@ -114,6 +123,8 @@ const toPublished = (doc: PublicDoc, agent: PropertyAgent | null): PublishedProp
   is_newbuilding: doc.is_newbuilding,
   locality: doc.locality ?? null,
   district: doc.district ?? null,
+  microdistrict: doc.microdistrict ?? null,
+  metro: doc.metro ?? null,
   street: doc.street ?? null,
   lat: doc.lat ?? null,
   lng: doc.lng ?? null,
@@ -240,13 +251,23 @@ const sortedIds = async (where: Where[], sort: Sort): Promise<string[]> => {
   return rows.map((row) => row.id);
 };
 
+const PLACE_COLUMNS = ["district", "microdistrict", "metro"] as const;
+
 /** The catalog filters: shared by the catalog page and the price histogram, so they never drift. */
 const filterClauses = (filters: PropertyFilters): Where[] => {
   const where: Where[] = [];
   if (filters.deal) where.push({ deal: { equals: filters.deal } });
   if (filters.property_type) where.push({ property_type: { equals: filters.property_type } });
   if (filters.prop_kind?.length) where.push({ prop_kind: { in: filters.prop_kind } });
-  if (filters.district?.length) where.push({ district: { in: filters.district } });
+  const places = PLACE_COLUMNS.flatMap((column): Where[] => {
+    const names = filters[column];
+    return names?.length ? [{ [column]: { in: names } }] : [];
+  });
+  if (places.length) where.push({ or: places });
+  for (const amenity of filters.amenities ?? []) {
+    where.push({ [AMENITY_COLUMNS[amenity]]: { equals: true } }, { property_type: { not_equals: "plot" } });
+    if (amenity === "eoselya") where.push({ deal: { equals: "sell" } }, { property_type: { in: [...EOSELYA_TYPES] } });
+  }
   if (filters.price_usd_from !== undefined) where.push({ price_usd: { greater_than_equal: filters.price_usd_from } });
   if (filters.price_usd_to !== undefined) where.push({ price_usd: { less_than_equal: filters.price_usd_to } });
   if (filters.area_from !== undefined) where.push({ area_total: { greater_than_equal: filters.area_from } });
@@ -353,18 +374,19 @@ export const payloadPropertiesDriver: PropertiesDriver = {
     return fetchPublishedByIds([...flagged, ...topUp]);
   },
 
-  fetchPublishedDistricts: async () => {
+  fetchPublishedPlaces: async () => {
     const cms = await getCms();
     const { docs } = await cms.find({
       collection: "properties",
       where: { status: { equals: "published" } },
-      select: { district: true },
+      select: { district: true, microdistrict: true, metro: true },
       depth: 0,
       pagination: false,
       overrideAccess: false,
     });
-    const names = new Set(docs.flatMap((doc) => doc.district?.trim() || []));
-    return [...names].sort(ukCollator.compare);
+    const namesOf = (column: (typeof PLACE_COLUMNS)[number]) =>
+      [...new Set(docs.flatMap((doc) => doc[column]?.trim() || []))].sort(ukCollator.compare);
+    return { district: namesOf("district"), microdistrict: namesOf("microdistrict"), metro: namesOf("metro") };
   },
 
   fetchSitemapProperties: async () => {

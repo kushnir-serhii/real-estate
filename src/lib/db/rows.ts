@@ -47,6 +47,8 @@ export type PropertyRow = Row<
   | "is_exclusive"
   | "locality"
   | "district"
+  | "microdistrict"
+  | "metro"
   | "street"
   | "house"
   | "lat"
@@ -62,7 +64,13 @@ export type PropertyRow = Row<
   | "source_updated_at"
   | "synced_at"
 > &
-  Timestamps & { agent_id: string | null };
+  Timestamps & {
+    agent_id: string | null;
+    // Nullable in the database (the CMS shows them only for a fitting deal and type); empty reads as «not marked».
+    is_eoselya: boolean;
+    has_shelter: boolean;
+    has_backup_power: boolean;
+  };
 
 export type PropertyPhotoRow = {
   id: string;

@@ -123,6 +123,8 @@ export const PROPERTY_PAGE = {
   similarTitle: "Схожі об'єкти",
   similarAction: "Усі об'єкти",
   factsTitle: "Характеристики",
+  eoselyaNote:
+    "«єОселя»: за оцінкою агентства об'єкт відповідає умовам програми. Остаточне рішення ухвалює банк, воно залежить і від покупця.",
   descriptionTitle: "Опис",
   locationTitle: "Розташування",
 } as const;

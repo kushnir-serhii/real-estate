@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AMENITIES } from "./property-amenities";
 import { DEALS, PROP_KINDS, PROPERTY_TYPES } from "./property-values";
 import type { AgentRow, PropertyPhotoRow, PropertyRow } from "./rows";
 
@@ -46,7 +47,12 @@ export const propertyFiltersSchema = z.object({
   price_usd_to: optionalNumber,
   area_from: optionalNumber,
   area_to: optionalNumber,
+  // Places add up: a property matches when it is in any of the chosen districts, neighbourhoods or stations.
   district: listOf(z.string().min(1)),
+  microdistrict: listOf(z.string().min(1)),
+  metro: listOf(z.string().min(1)),
+  /** Signs the property must have, all of them. */
+  amenities: listOf(z.enum(AMENITIES)),
   sort: z.enum(SORTS).default("newest"),
   page: z.coerce.number().int().min(1).catch(1).default(1),
 });
@@ -60,6 +66,9 @@ export type PublishedProperty = Omit<PropertyRow, "raw" | "house" | "agent_id"> 
   property_photos: PropertyPhoto[];
   agent: PropertyAgent | null;
 };
+
+/** Places that published properties are in: the options of the location filter. */
+export type PublishedPlaces = { district: string[]; microdistrict: string[]; metro: string[] };
 
 export type PropertyPage = {
   items: PublishedProperty[];
