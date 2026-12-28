@@ -78,6 +78,8 @@ export default buildConfig({
       beforeLogin: ["/features/cms/branding/login-notes#LoginDemoNote"],
       afterLogin: ["/features/cms/branding/login-notes#LoginPasswordNote"],
       beforeDashboard: ["/features/cms/dashboard/demo-reset-panel#DemoResetPanel"],
+      // `APP_ENV=development`: a warning before any delete of photo files (shared R2 bucket, spec 022).
+      providers: ["/features/cms/shared-storage/shared-storage-provider#SharedStorageProvider"],
       // No mail service: the forgot-password page explains who sets a new password.
       views: { forgot: { Component: "/features/cms/branding/forgot-password-view#ForgotPasswordView" } },
     },

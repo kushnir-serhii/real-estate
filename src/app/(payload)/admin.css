@@ -1425,3 +1425,75 @@ select.dh-input {
 .dh-page-tools__name {
   font-weight: 600;
 }
+
+/* ----- Shared-storage warning (APP_ENV=development, spec 022) ------------------------------------------------ */
+
+/* Above Payload's own confirm (z-index 100 + drawer depth), which may still be open under it. */
+.dh-storage-confirm {
+  z-index: 200;
+  padding: 16px;
+}
+
+.dh-storage-confirm__panel {
+  width: 100%;
+  max-width: 34rem;
+  padding: 24px;
+  border: 1px solid var(--dh-border);
+  border-radius: var(--dh-radius-surface);
+  background: var(--dh-surface);
+  color: var(--dh-text);
+}
+
+.dh-storage-confirm__title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dh-storage-confirm__title svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--dh-danger);
+}
+
+.dh-storage-confirm__text p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.dh-storage-confirm__detail {
+  font-weight: 600;
+}
+
+/* Phones: full-width buttons in the reading order («Скасувати» first, as the focus). */
+.dh-storage-confirm__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (min-width: 480px) {
+  .dh-storage-confirm__controls {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+
+/* Phones: Payload's fixed bar of a list selection is wider than the screen and pushes «Видалити» out of reach. */
+@media (max-width: 767px) {
+  .collection-list__list-selection {
+    left: 0;
+    padding-inline: 16px;
+  }
+
+  .collection-list__list-selection .list-selection {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}

@@ -2,12 +2,13 @@ import type { CollectionConfig } from "payload";
 
 import { staffOnly, staffOr } from "../access";
 import { imageUpload, nameUploadByToken, requireFile } from "./image-upload";
+import { deleteGuards } from "./storage-guards";
 
 /** Blog cover files. The description of a cover is on the post (`posts.cover_alt`). */
 export const PostCovers: CollectionConfig = {
   slug: "post-covers",
   labels: { singular: "Обкладинка статті", plural: "Обкладинки статей" },
-  admin: { group: "Сайт", defaultColumns: ["filename", "post"] },
+  admin: { group: "Сайт", defaultColumns: ["filename", "post"], components: deleteGuards("media") },
   access: {
     create: staffOnly,
     read: staffOr({ "post.status": { equals: "published" } }),

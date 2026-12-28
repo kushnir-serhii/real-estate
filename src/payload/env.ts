@@ -28,3 +28,10 @@ export const getPayloadSecret = (env: Env = process.env): string => {
   }
   return DEV_SECRET;
 };
+
+/**
+ * `APP_ENV=development`: the Vercel development project, whose stable site and every preview share one R2 bucket, so
+ * the admin asks before any step that deletes a photo file (spec 022). Any other value or none (HostPro, the SQLite
+ * demo) = no extra step. Read per request, on the server only.
+ */
+export const isDevelopmentAppEnv = (env: Env = process.env): boolean => env.APP_ENV?.trim().toLowerCase() === "development";

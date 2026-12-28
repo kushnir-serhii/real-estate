@@ -6,6 +6,7 @@ import { POST_LIMITS, POST_SLUG_PATTERN } from "../../lib/db/post-values";
 import { adminOnly, staffOnly, staffOr } from "../access";
 import { dropRemovedMedia, linkOwnedMedia } from "../hooks/property-hooks";
 import { applyStaffPostRules } from "../hooks/staff-post";
+import { COVER_REMOVE_GUARD, deleteGuards } from "./storage-guards";
 
 const MARKDOWN_FIELD = "/features/cms/blog/markdown-field#MarkdownField";
 
@@ -23,7 +24,7 @@ const STATUS_OPTIONS = [
 export const Posts: CollectionConfig = {
   slug: "posts",
   labels: { singular: "Стаття", plural: "Статті" },
-  admin: { group: "Сайт", useAsTitle: "title", defaultColumns: ["title", "category", "status", "published_at"] },
+  admin: { group: "Сайт", useAsTitle: "title", defaultColumns: ["title", "category", "status", "published_at"], components: deleteGuards("post") },
   access: {
     create: staffOnly,
     read: staffOr({ status: { equals: "published" } }),
@@ -94,7 +95,10 @@ export const Posts: CollectionConfig = {
       type: "upload",
       relationTo: "post-covers",
       label: "Обкладинка",
-      admin: { description: "Горизонтальне фото, JPEG, PNG або WebP. Показується у списку, на сторінці статті й у соцмережах." },
+      admin: {
+        description: "Горизонтальне фото, JPEG, PNG або WebP. Показується у списку, на сторінці статті й у соцмережах.",
+        components: { afterInput: [COVER_REMOVE_GUARD] },
+      },
     },
     {
       name: "cover_alt",
