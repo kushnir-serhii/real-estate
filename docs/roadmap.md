@@ -29,7 +29,7 @@ What belongs to each stage: [reference/stack.md](reference/stack.md) → «Фу�
 | 019 | [Visitor accounts with Google: saved properties on every device](specs/019-user-accounts.md) | done | 018 |
 | 020 | [Email + password accounts (optional, needs a mail service)](specs/020-email-accounts.md) | draft | 019 |
 | 021 | [Premium home: blue palette, Playfair headings, sharp shapes, price histogram, motion](specs/021-premium-home.md) | done | 018 |
-| 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | draft | 021 |
+| 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | ready | 021 |
 | 023 | [Production on a HostPro VPS](specs/023-hostpro-vps.md) | draft | 022 |
 
 Statuses: `draft` → `ready` → `in-progress` → `done` (meaning in [process.md](process.md#statuses)). The status here and in the spec's header must match.
@@ -56,9 +56,10 @@ Read top to bottom; the next spec is the first one that isn't `done`. Specs in o
 | 14 | 018 |
 | 15 | 021 |
 | 16 | 019 |
+| 17 | 022 |
 
 - 020 is optional and not in a wave: add it when visitors without Google need accounts.
-- 022 and 023 are the target stack (decided 2026-12-17: Payload + Postgres on a HostPro VPS, no Railway) but not in a wave yet: they start when 022 is moved to `ready`. Re-plan 019/020 on Payload auth first. 023 also waits for the client to pay for the VPS.
+- 022 is approved (2026-12-28); 023 waits for the client to pay for the VPS. Real Google sign-in on Payload goes to a new spec 024.
 - To change the order, edit this table.
 - To make a spec buildable, review it and set it to `ready` here and in the spec.
 - New spec: copy [specs/_template.md](specs/_template.md), take the next number, add a row to **Status** and put it in a wave.

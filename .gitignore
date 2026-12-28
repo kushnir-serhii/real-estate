@@ -42,3 +42,4 @@ cloudflare-env.d.ts
 
 # local R2 fixture output (sync without R2 keys)
 public/r2-local/
+.neon

@@ -1,8 +1,8 @@
 # 022 — Stack move: Payload CMS + Postgres on a plain Node server
 
-**Status:** draft · **Depends on:** 021 · **Route(s):** `/admin` (Payload), all public routes unchanged
+**Status:** ready · **Depends on:** 021 · **Route(s):** `/admin` (Payload), all public routes unchanged
 
-> **Target stack, not started.** Production hosting is a HostPro VPS: [023](023-hostpro-vps.md) (decided 2026-12-17; Railway is dropped, the file name is kept so links don't break). The code still runs on Cloudflare Workers + Supabase until this spec is built. Start only after the spec is moved to `ready`.
+> **Approved 2026-12-28** (the client made the first payment: HostPro + its Postgres is the production stack). Production hosting is a HostPro VPS: [023](023-hostpro-vps.md) (Railway is dropped, the file name is kept so links don't break). Supabase is removed completely: code, dependencies, migrations, `supabase/`, CI steps and docs. Development database: the Neon project «Diplomat Hall» (`steep-mouse-84063882`, linked with `neon init`, env in `.env.local`), for development and tests only.
 
 ## Goal
 The site runs as one Node service (Next.js + Payload CMS) with its own Postgres, in production on a HostPro VPS (023), and Cloudflare stays in front for photos (R2), WAF, DDoS protection and admin access. Admins get a ready-made CMS (users, roles, drafts, media, blog, SEO pages) instead of our own admin, so each agency built from the template costs less code to maintain. Visitors see the same site.
@@ -25,7 +25,7 @@ Why (stack review, 2026-11-16):
   - Payload 3 (≥ 3.73, needs Next ≥ 16.2) inside the Next app. **Postgres is the one real database** everywhere: production, previews and local development (a Neon branch). SQLite only for the offline demo, so a fresh clone still runs with no Docker, keys or network.
     - Why: SQLite and Postgres need two separate Drizzle migration sets and behave differently in SQL (JSON, case sensitivity in `like`, types). Only Postgres migrations are generated and committed; the SQLite demo uses Payload's schema push, no migrations.
     - Driver contract tests run on Postgres in CI (a Postgres service container in GitHub Actions or a throwaway Neon branch); the SQLite demo gets a smoke test only.
-  - Collections mirroring today's data: properties, media (photos, S3 adapter → R2), agents, leads, pages + SEO, settings, posts (blog), admin users with roles.
+  - Collections mirroring today's data: properties, media (photos, S3 adapter → R2), agents, leads, pages + SEO, settings, posts (blog), `users` (realtors and admins, roles) and `customers` (visitor accounts with saved properties, never admin access).
   - The `src/lib/db/` facades reimplemented on the Payload Local API; public pages and components don't change.
   - Leads pipeline (store first → Plektan `addAdvert` → Telegram, retries) and Plektan sync writing through the Local API; the «one source of truth» setting kept.
   - Hosting in two stages (see «Stages»): Vercel + Neon on free tiers during development, then a HostPro VPS for production (023); cron endpoints `/api/cron/*` protected by a secret and called by an external scheduler.
@@ -35,7 +35,7 @@ Why (stack review, 2026-11-16):
 - Out:
   - Production server, deploy, Cloudflare rules, backups and monitoring: [023](023-hostpro-vps.md).
   - Caching HTML in Cloudflare with purge from Payload hooks (later, only if traffic needs it).
-  - Visitor accounts (019/020): re-planned on Payload auth in a separate pass, see «Open questions».
+  - Real Google sign-in for visitors on Payload auth: spec 024 (the `customers` collection and favorites are in this spec).
   - Any change to the public design or routes.
 
 ## Data
@@ -54,11 +54,12 @@ Why (stack review, 2026-11-16):
   - [ ] typecheck, lint, test and build green.
 
 ### [ ] 2. Collections and seed
-- **Build:** properties, media (→ R2, in-memory or local files in demo), agents, leads, pages + SEO, settings, posts; access rules; the demo seed loads into Payload.
+- **Build:** properties, media (→ R2, local files in demo), agents, leads, pages + SEO, settings, posts, `customers` (+ their saved properties); access rules; the demo seed loads into Payload.
 - **Agent:** backend · **Model:** sonnet
 - **Accept:**
   - [ ] every field the site reads today exists in a collection; seed loads with no errors.
   - [ ] anonymous Local/REST access returns only published properties and posts; leads need an admin.
+  - [ ] a `customers` user can't open `/admin` and sees only their own saved properties.
 
 ### [ ] 3. Facades on the Local API
 - **Build:** a `payload` driver behind `src/lib/db/`; the existing driver contract tests run against it.
@@ -78,7 +79,7 @@ Why (stack review, 2026-11-16):
 - **Agent:** designer + backend · **Model:** sonnet
 - **Accept:**
   - [ ] an admin can do everything specs 007, 008, 009 and 015 allow, in Payload.
-  - [ ] no Supabase code or dependency left.
+  - [ ] no Supabase code, dependency, migration, CI step or doc mention left; the in-memory demo driver is gone too.
 
 ### [ ] 6. Development hosting: Vercel + Neon (free tiers)
 - **Build:** OpenNext and wrangler removed; the app deploys to Vercel Hobby against Neon Free (Neon–Vercel integration: a database branch per preview deploy); external scheduler (GitHub Actions or a Cloudflare Worker cron) for `/api/cron/*`; env list for this stage in `docs/setup.md`.
@@ -109,14 +110,20 @@ Why (stack review, 2026-11-16):
 - Payload versions are tied to Next versions: upgrades go together.
 
 ## External needs
-- Approval of this spec (`draft` → `ready`).
 - Development: Vercel Hobby and Neon Free accounts (developer-owned is fine), Cloudflare Free for R2 and Turnstile.
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
-- Data move from Supabase if a client is already live on it (one-off script, user runs it).
 
 ## Open questions
-- Visitor accounts (019/020): Payload auth (a separate `customers` collection) or another provider?
-- Demo mode: SQLite file reset on «Скинути демо-дані», or keep an in-memory store for the demo?
+- **Decided (2026-12-28):**
+  - **Two kinds of users, two Payload auth collections.** `users`: realtors and admins, the only ones who can open `/admin` (roles `admin` = everything; `realtor` = leads, properties, posts, no users or settings). `customers`: site visitors with a personal account (saved properties on every device); `access.admin` is always false for them, they can never open the admin. A visitor who isn't signed in keeps saved properties in the browser only; after sign-in the browser list is merged into the account in the database (as in 019).
+  - **Real Google sign-in on Payload is a separate spec (024).** In 022 the `customers` collection and the favorites move to Payload, and the demo keeps the stub Google consent page; on Postgres accounts stay `NEXT_PUBLIC_ACCOUNTS=off` until 024.
+  - **Demo mode = Payload on SQLite** (not the in-memory store): a SQLite file seeded from `src/lib/demo/seed/` on start, re-seeded by «Скинути демо-дані». One data driver (`payload`) is left; only the database adapter differs (`DATABASE_URL` set → Postgres, else SQLite). The in-memory demo driver goes away with the Supabase driver in slice 5. On Vercel without a database the file sits in `/tmp` (per instance, may reset); a stable demo uses Neon.
+  - **Libraries approved:** `payload`, `@payloadcms/next`, `@payloadcms/db-postgres`, `@payloadcms/db-sqlite`, `@payloadcms/storage-s3`, `@payloadcms/translations`, `graphql` (Payload peer dependency), `sharp` (Payload image sizes; prebuilt for Linux in the HostPro Docker image), `jose` (Access JWT, slice 7). Added by `neon init`: `@neon/config`, `@neon/env` (`neon.ts`).
+  - **Node ≥ 24.22** (Payload 3.97 engines); local Node updated to 24.24.0.
+  - **Blog body stays Markdown**, edited with the existing TipTap editor as a custom Payload field (no Lexical, no content format change).
+  - **Admin in Ukrainian** (Payload's built-in `uk` translation + our labels). Everything the own admin does is kept: lead filters and statuses, photo order, the «source of truth» setting, page SEO, blog, «Скинути демо-дані», one-click demo sign-in.
+  - **No Supabase data move script:** no client is live on Supabase.
+  - **CI:** database tests run on a Postgres service container; `pnpm smoke` runs on `next start` (no Worker build).
 
 ## Log
 | Date | Slice | Result | Notes / files |
@@ -125,3 +132,4 @@ Why (stack review, 2026-11-16):
 | 2026-11-16 | — | stages added | development on Vercel Hobby + Neon Free + Cloudflare Free; production on Railway; portability rule |
 | 2026-11-16 | — | review fixes | origin lock against Cloudflare bypass (slice 7), SSL Full not Strict, Railway backups are Pro-only, Postgres everywhere with SQLite only for the offline demo |
 | 2026-12-17 | — | Railway dropped, production is HostPro (023) | slice 6b deleted: replaced by spec 023; slice 7 keeps only the app side, the server and Cloudflare setup is 023 slice 3; the Railway backup scheme removed (backups are 023 slice 4) |
+| 2026-12-28 | — | approved, `ready` | answers recorded under «Open questions»: two user collections, Google sign-in moved to 024, demo on Payload + SQLite, Supabase removed completely, Neon project linked for development |
