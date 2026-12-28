@@ -12,27 +12,32 @@ type SerpPreviewProps = {
 
 /** `https://site.example/about` -> `site.example › about`, the way Google prints it. */
 const displayUrl = (siteUrl: string, path: string) => {
-  const host = new URL(siteUrl).host;
+  let host = siteUrl;
+  try {
+    host = new URL(siteUrl).host;
+  } catch {
+    // keep the raw value
+  }
   const parts = path.split("/").filter(Boolean);
   return [host, ...parts].join(" › ");
 };
 
 /** An approximate Google result card for the current values (Google may still rewrite the text). */
 export const SerpPreview = ({ siteUrl, path, title, description, noindex }: SerpPreviewProps) => (
-  <figure className="flex min-w-0 flex-col gap-2">
-    <figcaption className="text-sm font-medium">Як це може виглядати в Google</figcaption>
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg border bg-background p-4">
+  <figure className="dh-serp">
+    <figcaption className="dh-label">Як це може виглядати в Google</figcaption>
+    <div className="dh-serp__card">
       {noindex && (
-        <p className="mb-1 flex items-start gap-1.5 text-sm font-medium text-warning">
-          <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p className="dh-result dh-serp__noindex">
+          <EyeOff size={16} aria-hidden="true" />
           Увімкнено «Не показувати в пошуку»: у Google цієї сторінки не буде.
         </p>
       )}
-      <p className="truncate text-sm text-muted-foreground" title={`${siteUrl}${path}`}>
+      <p className="dh-serp__url" title={`${siteUrl}${path}`}>
         {displayUrl(siteUrl, path)}
       </p>
-      <p className="line-clamp-2 text-lg leading-snug wrap-anywhere text-primary">{title}</p>
-      <p className="line-clamp-3 text-sm wrap-anywhere text-muted-foreground">{description}</p>
+      <p className="dh-serp__title">{title}</p>
+      <p className="dh-serp__description">{description}</p>
     </div>
   </figure>
 );

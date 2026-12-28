@@ -5,8 +5,6 @@ import type { Editor } from "@tiptap/react";
 import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Quote, Redo2, Undo2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-
 type ToolbarButtonProps = {
   label: string;
   icon: LucideIcon;
@@ -29,18 +27,15 @@ const ToolbarButton = ({ label, icon: Icon, onClick, pressed, disabled, shortcut
     // Keep the selection in the editor when the button is clicked.
     onMouseDown={(event) => event.preventDefault()}
     onClick={onClick}
-    className={cn(
-      "inline-flex size-11 shrink-0 items-center justify-center rounded-control text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40",
-      pressed && "bg-secondary text-secondary-foreground",
-    )}
+    className="dh-editor__tool"
   >
-    <Icon className="size-5" aria-hidden="true" />
+    <Icon size={20} aria-hidden="true" />
   </button>
 );
 
 type PostEditorToolbarProps = { editor: Editor; linkOpen: boolean; onToggleLink: () => void };
 
-/** Formatting buttons for the blog editor: labelled, 44px targets, `aria-pressed` reflects the selection. */
+/** Formatting buttons of the Markdown editor: labelled, 44px targets, `aria-pressed` reflects the selection. */
 export const PostEditorToolbar = ({ editor, linkOpen, onToggleLink }: PostEditorToolbarProps) => {
   const state = useEditorState({
     editor,
@@ -61,43 +56,12 @@ export const PostEditorToolbar = ({ editor, linkOpen, onToggleLink }: PostEditor
   const run = () => editor.chain().focus();
 
   return (
-    <div
-      role="toolbar"
-      aria-label="Форматування тексту"
-      className="flex flex-wrap items-center gap-1 border-b bg-muted/40 p-1"
-    >
-      <ToolbarButton
-        label="Заголовок розділу"
-        icon={Heading2}
-        pressed={state.h2}
-        onClick={() => run().toggleHeading({ level: 2 }).run()}
-      />
-      <ToolbarButton
-        label="Підзаголовок"
-        icon={Heading3}
-        pressed={state.h3}
-        onClick={() => run().toggleHeading({ level: 3 }).run()}
-      />
-      <ToolbarButton
-        label="Жирний"
-        shortcut="Ctrl+B"
-        icon={Bold}
-        pressed={state.bold}
-        onClick={() => run().toggleBold().run()}
-      />
-      <ToolbarButton
-        label="Курсив"
-        shortcut="Ctrl+I"
-        icon={Italic}
-        pressed={state.italic}
-        onClick={() => run().toggleItalic().run()}
-      />
-      <ToolbarButton
-        label="Маркований список"
-        icon={List}
-        pressed={state.bullet}
-        onClick={() => run().toggleBulletList().run()}
-      />
+    <div role="toolbar" aria-label="Форматування тексту" className="dh-editor__toolbar">
+      <ToolbarButton label="Заголовок розділу" icon={Heading2} pressed={state.h2} onClick={() => run().toggleHeading({ level: 2 }).run()} />
+      <ToolbarButton label="Підзаголовок" icon={Heading3} pressed={state.h3} onClick={() => run().toggleHeading({ level: 3 }).run()} />
+      <ToolbarButton label="Жирний" shortcut="Ctrl+B" icon={Bold} pressed={state.bold} onClick={() => run().toggleBold().run()} />
+      <ToolbarButton label="Курсив" shortcut="Ctrl+I" icon={Italic} pressed={state.italic} onClick={() => run().toggleItalic().run()} />
+      <ToolbarButton label="Маркований список" icon={List} pressed={state.bullet} onClick={() => run().toggleBulletList().run()} />
       <ToolbarButton
         label="Нумерований список"
         icon={ListOrdered}
@@ -106,14 +70,8 @@ export const PostEditorToolbar = ({ editor, linkOpen, onToggleLink }: PostEditor
       />
       <ToolbarButton label="Цитата" icon={Quote} pressed={state.quote} onClick={() => run().toggleBlockquote().run()} />
       <ToolbarButton label="Посилання" icon={Link2} pressed={state.link} expanded={linkOpen} onClick={onToggleLink} />
-      <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
-      <ToolbarButton
-        label="Скасувати дію"
-        shortcut="Ctrl+Z"
-        icon={Undo2}
-        disabled={!state.canUndo}
-        onClick={() => run().undo().run()}
-      />
+      <span className="dh-editor__divider" aria-hidden="true" />
+      <ToolbarButton label="Скасувати дію" shortcut="Ctrl+Z" icon={Undo2} disabled={!state.canUndo} onClick={() => run().undo().run()} />
       <ToolbarButton
         label="Повернути дію"
         shortcut="Ctrl+Shift+Z"

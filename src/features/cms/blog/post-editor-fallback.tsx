@@ -1,13 +1,13 @@
-import { Skeleton } from "@/components/ui/skeleton";
-
-/** Textarea-sized skeleton while the editor chunk loads (it can't render on the server). */
+/** Editor-sized placeholder while the editor chunk loads (it can't render on the server). */
 export const PostEditorFallback = () => (
-  <div role="status" aria-label="Завантаження редактора" className="overflow-hidden rounded-xl border border-control">
-    <div className="flex gap-1 border-b bg-muted/40 p-1">
+  <div role="status" aria-label="Завантаження редактора" className="dh-editor dh-editor--loading">
+    <div className="dh-editor__toolbar" aria-hidden="true">
       {Array.from({ length: 6 }, (_, i) => (
-        <Skeleton key={i} className="size-11" />
+        <span key={i} className="dh-editor__tool dh-skeleton" />
       ))}
     </div>
-    <Skeleton className="h-64 w-full rounded-none" />
+    <div className="dh-editor__scroll">
+      <div className="dh-skeleton dh-editor__skeleton-body" />
+    </div>
   </div>
 );

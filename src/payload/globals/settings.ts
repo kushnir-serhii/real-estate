@@ -27,15 +27,29 @@ export const Settings: GlobalConfig = {
       required: true,
       defaultValue: "plektan",
       options: selectOptions(SOURCE_OF_TRUTH_LABELS),
-      admin: { description: "Тільки одне місце: інакше об’єкти задвояться." },
+      admin: { components: { Field: "/features/cms/settings/source-of-truth-field#SourceOfTruthField" } },
     },
     {
       name: "exchange_rates",
       type: "group",
       label: "Курси: скільки коштує 1 долар",
+      admin: {
+        description:
+          "З них сайт рахує ціни в доларах для фільтра й сортування. Після збереження ціни всіх об’єктів перерахуються.",
+      },
       fields: [rate("UAH", "Гривень", 41.5), rate("EUR", "Євро", 0.92)],
     },
-    { name: "last_sync_at", type: "date", label: "Останнє оновлення з Plektan", admin: { readOnly: true } },
-    { name: "sync_cursor", type: "text", label: "Позначка синхронізації", admin: { readOnly: true } },
+    {
+      name: "last_sync_at",
+      type: "date",
+      label: "Останнє оновлення з Plektan",
+      admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime", displayFormat: "dd.MM.yyyy, HH:mm" } },
+    },
+    {
+      name: "sync_cursor",
+      type: "text",
+      label: "Позначка синхронізації",
+      admin: { readOnly: true, position: "sidebar", description: "Службове: звідки синхронізація продовжить наступного разу." },
+    },
   ],
 };

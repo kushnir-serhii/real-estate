@@ -13,37 +13,36 @@ type SeoLengthHintProps = {
 
 const symbols = (n: number) => `${n} ${pluralUk(n, { one: "символ", few: "символи", many: "символів" })}`;
 
-/** Live length counter + advice for an SEO field. Rendered inside the field's hint (read with the field). */
+/** Live length counter + advice for an SEO field. */
 export const SeoLengthHint = ({ length, range, limit, emptyText }: SeoLengthHintProps) => {
   const recommended = `рекомендовано ${range.min}–${range.max}`;
   if (length > limit) {
     return (
-      <span className="font-medium text-destructive">
-        <span className="tabular-nums">{symbols(length)}</span> — більше {limit}, так не збережеться. Скоротіть текст.
+      <span className="dh-seo-hint dh-seo-hint--error">
+        <span className="dh-num">{symbols(length)}</span> — більше {limit}, так не збережеться. Скоротіть текст.
       </span>
     );
   }
   const status = seoLengthStatus(length, range);
   switch (status) {
     case "empty":
-      return <span>{emptyText}</span>;
+      return <span className="dh-seo-hint">{emptyText}</span>;
     case "short":
       return (
-        <span>
-          <span className="tabular-nums">{symbols(length)}</span>, {recommended}. Коротко, але можна.
+        <span className="dh-seo-hint">
+          <span className="dh-num">{symbols(length)}</span>, {recommended}. Коротко, але можна.
         </span>
       );
     case "ok":
       return (
-        <span>
-          <span className="font-medium tabular-nums text-success">{symbols(length)}</span> — добра довжина.
+        <span className="dh-seo-hint">
+          <span className="dh-num dh-seo-hint__ok">{symbols(length)}</span> — добра довжина.
         </span>
       );
     case "long":
       return (
-        <span className="text-warning">
-          <span className="font-medium tabular-nums">{symbols(length)}</span>, {recommended}. Задовго: у пошуку кінець
-          обріжеться.
+        <span className="dh-seo-hint dh-seo-hint--warning">
+          <span className="dh-num">{symbols(length)}</span>, {recommended}. Задовго: у пошуку кінець обріжеться.
         </span>
       );
     default: {

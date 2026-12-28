@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field } from "payload";
 
-import { CURRENCIES, DEALS, PROPERTY_TYPES } from "../../lib/db/property-values";
+import { SOLD_PAGE_DAYS } from "../../lib/db/property-query";
+import { CURRENCIES, DEALS, PROPERTY_LIMITS, PROPERTY_TYPES } from "../../lib/db/property-values";
 import { staffField, staffOnly, staffOr } from "../access";
 import { selectOptions, sourceField, wholeNumber } from "../fields";
 import { deletePropertyChildren, linkPropertyPhotos, setHiddenAt } from "../hooks/property-hooks";
@@ -30,18 +31,35 @@ const content = { create: staffFieldInAdminMode, update: staffFieldInAdminMode }
 // Written by the server alone (hooks and the sync).
 const serverOnly = { create: () => false, update: () => false };
 
+/** A Plektan code picked from a list with Ukrainian names; the column stays text (`code-select-field.tsx`). */
+const codeSelect = (list: "prop_kind" | "repair" | "wall_material" | "housing_class") => ({
+  components: { Field: { path: "/features/cms/properties/code-select-field#CodeSelectField", clientProps: { list } } },
+});
+
+const seoHint = (kind: "title" | "description", limit: number, emptyText: string) => ({
+  components: {
+    afterInput: [{ path: "/features/cms/seo/seo-hint#SeoHint", clientProps: { kind, limit, emptyText } }],
+  },
+});
+
 const readOnlyDate = (name: string, label: string): Field => ({
   name,
   type: "date",
   label,
   access: serverOnly,
-  admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime" } },
+  admin: { readOnly: true, position: "sidebar", date: { pickerAppearance: "dayAndTime", displayFormat: "dd.MM.yyyy, HH:mm" } },
 });
 
 export const Properties: CollectionConfig = {
   slug: "properties",
   labels: { singular: "Об’єкт", plural: "Об’єкти" },
-  admin: { group: "Нерухомість", useAsTitle: "title", defaultColumns: ["title", "deal", "property_type", "status"] },
+  admin: {
+    group: "Нерухомість",
+    useAsTitle: "title",
+    defaultColumns: ["title", "deal", "property_type", "status"],
+    // In Plektan mode there is no «Створити»: the banner says why.
+    components: { beforeListTable: ["/features/cms/properties/properties-mode-banner#PropertiesModeBanner"] },
+  },
   access: {
     create: staffInAdminMode,
     read: staffOr({ status: { equals: "published" } }),
@@ -59,6 +77,12 @@ export const Properties: CollectionConfig = {
     beforeDelete: [deletePropertyChildren],
   },
   fields: [
+    {
+      name: "mode_note",
+      type: "ui",
+      label: "Джерело",
+      admin: { components: { Field: "/features/cms/properties/property-mode-note#PropertyModeNote" } },
+    },
     { name: "title", type: "text", label: "Назва", required: true, access: content },
     {
       name: "slug",
@@ -80,14 +104,19 @@ export const Properties: CollectionConfig = {
       hasMany: true,
       label: "Фото",
       access: content,
-      admin: { description: "Перетягніть, щоб змінити порядок. Перше фото — головне." },
+      admin: {
+        className: "dh-photos-field",
+        description: "JPEG, PNG або WebP, до 30 МБ. Великі фото сайт зменшить сам.",
+        // A grid in the site order with drag and drop and buttons; Payload's own controls below add photos.
+        components: { beforeInput: ["/features/cms/properties/photo-order#PhotoOrder"] },
+      },
     },
     {
       type: "row",
       fields: [
         { name: "deal", type: "select", label: "Угода", required: true, options: selectOptions(DEAL_LABELS), access: content },
         { name: "property_type", type: "select", label: "Тип", required: true, options: selectOptions(PROPERTY_TYPE_LABELS), access: content },
-        { name: "prop_kind", type: "text", label: "Вид (код Plektan)", access: content },
+        { name: "prop_kind", type: "text", label: "Вид", access: content, admin: codeSelect("prop_kind") },
       ],
     },
     {
@@ -119,9 +148,9 @@ export const Properties: CollectionConfig = {
     {
       type: "row",
       fields: [
-        { name: "repair", type: "text", label: "Ремонт (код)", access: content },
-        { name: "wall_material", type: "text", label: "Матеріал стін (код)", access: content },
-        { name: "housing_class", type: "text", label: "Клас житла (код)", access: content },
+        { name: "repair", type: "text", label: "Ремонт", access: content, admin: codeSelect("repair") },
+        { name: "wall_material", type: "text", label: "Матеріал стін", access: content, admin: codeSelect("wall_material") },
+        { name: "housing_class", type: "text", label: "Клас житла", access: content, admin: codeSelect("housing_class") },
       ],
     },
     { name: "is_newbuilding", type: "checkbox", label: "Новобудова", required: true, defaultValue: false, access: content },
@@ -142,11 +171,35 @@ export const Properties: CollectionConfig = {
       ],
     },
     {
+      name: "coordinates_note",
+      type: "ui",
+      label: "Координати",
+      admin: { components: { Field: "/features/cms/properties/property-coordinates-note#PropertyCoordinatesNote" } },
+    },
+    {
       type: "collapsible",
       label: "Для пошукових систем",
       fields: [
-        { name: "seo_title", type: "text", label: "Заголовок" },
-        { name: "seo_description", type: "textarea", label: "Опис" },
+        {
+          name: "seo_title",
+          type: "text",
+          label: "Заголовок",
+          admin: seoHint(
+            "title",
+            PROPERTY_LIMITS.seoTitle,
+            "Порожньо — заголовок складеться сам: тип, кімнати, площа, район, місто й ціна.",
+          ),
+        },
+        {
+          name: "seo_description",
+          type: "textarea",
+          label: "Опис",
+          admin: seoHint(
+            "description",
+            PROPERTY_LIMITS.seoDescription,
+            "Порожньо — опис складеться сам із параметрів об’єкта.",
+          ),
+        },
       ],
     },
     {
@@ -158,6 +211,20 @@ export const Properties: CollectionConfig = {
       options: selectOptions(STATUS_LABELS),
       access: { create: publishField, update: publishField },
       admin: { position: "sidebar" },
+    },
+    {
+      name: "publish_check",
+      type: "ui",
+      label: "Публікація",
+      admin: {
+        position: "sidebar",
+        components: {
+          Field: {
+            path: "/features/cms/properties/property-publish-check#PropertyPublishCheck",
+            clientProps: { soldPageDays: SOLD_PAGE_DAYS },
+          },
+        },
+      },
     },
     { name: "is_exclusive", type: "checkbox", label: "Ексклюзив", required: true, defaultValue: false, admin: { position: "sidebar" } },
     {
@@ -175,13 +242,20 @@ export const Properties: CollectionConfig = {
       label: "Опубліковано",
       index: true,
       access: serverOnly,
-      admin: { position: "sidebar", readOnly: true, date: { pickerAppearance: "dayAndTime" } },
+      admin: { position: "sidebar", readOnly: true, date: { pickerAppearance: "dayAndTime", displayFormat: "dd.MM.yyyy, HH:mm" } },
     },
     readOnlyDate("hidden_at", "Знято з сайту"),
     sourceField({ access: serverOnly, admin: { position: "sidebar", readOnly: true } }),
     { name: "external_id", type: "text", label: "Номер у Plektan", access: serverOnly, admin: { position: "sidebar", readOnly: true } },
     readOnlyDate("source_updated_at", "Змінено в Plektan"),
     readOnlyDate("synced_at", "Отримано з Plektan"),
-    { name: "raw", type: "json", label: "Відповідь Plektan", access: { ...staffRead, ...serverOnly }, admin: { readOnly: true } },
+    {
+      name: "raw",
+      type: "json",
+      label: "Відповідь Plektan",
+      access: { ...staffRead, ...serverOnly },
+      // Only properties from Plektan have it.
+      admin: { readOnly: true, condition: (data) => data.raw !== null && data.raw !== undefined },
+    },
   ],
 };

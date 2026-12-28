@@ -20,7 +20,7 @@ export const payloadPagesDriver: PagesDriver = {
       body: doc.body ?? "",
       seo_title: doc.seo_title ?? null,
       seo_description: doc.seo_description ?? null,
-      is_draft: doc.is_draft,
+      is_draft: doc.is_draft ?? false,
       noindex: doc.noindex,
       created_at: doc.createdAt,
       updated_at: doc.updatedAt,

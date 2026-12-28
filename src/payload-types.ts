@@ -174,7 +174,7 @@ export interface Property {
   slug: string;
   description?: string | null;
   /**
-   * Перетягніть, щоб змінити порядок. Перше фото — головне.
+   * JPEG, PNG або WebP, до 30 МБ. Великі фото сайт зменшить сам.
    */
   photos?: (string | PropertyPhoto)[] | null;
   deal: 'sell' | 'rent_long' | 'rent_day';
@@ -346,13 +346,13 @@ export interface Lead {
     | null;
   consent_at: string;
   client_request_id: string;
-  plektan_status: 'pending' | 'sent' | 'failed' | 'skipped';
+  plektan_status: 'sent' | 'pending' | 'failed' | 'skipped';
   plektan_attempts: number;
   plektan_error?: string | null;
   plektan_next_attempt_at?: string | null;
   plektan_alerted_at?: string | null;
   plektan_item_id?: string | null;
-  telegram_status: 'pending' | 'sent' | 'failed' | 'skipped';
+  telegram_status: 'sent' | 'pending' | 'failed' | 'skipped';
   telegram_attempts: number;
   telegram_error?: string | null;
   telegram_next_attempt_at?: string | null;
@@ -433,14 +433,29 @@ export interface Post {
    * Латинські літери, цифри та дефіси. Порожнє поле — з заголовка. Після публікації не змінюється.
    */
   slug: string;
+  /**
+   * Два-три речення для списку статей. Потрібен, щоб опублікувати.
+   */
   excerpt?: string | null;
   body?: string | null;
+  /**
+   * Горизонтальне фото, JPEG, PNG або WebP. Показується у списку, на сторінці статті й у соцмережах.
+   */
   cover?: (string | null) | PostCover;
+  /**
+   * Що на фото, одним реченням: для незрячих і для Google. Порожньо — заголовок статті.
+   */
   cover_alt?: string | null;
   tags?: string[] | null;
+  /**
+   * До 3 об’єктів під статтею, у цьому порядку. Приховані об’єкти на сайті не показуються.
+   */
   related_properties?: (string | Property)[] | null;
   seo_title?: string | null;
   seo_description?: string | null;
+  /**
+   * Стаття буде на сайті, але Google її не показуватиме.
+   */
   noindex: boolean;
   status: 'draft' | 'published';
   published_at?: string | null;
@@ -513,8 +528,11 @@ export interface Page {
   body?: string | null;
   seo_title?: string | null;
   seo_description?: string | null;
+  /**
+   * Сторінка буде на сайті, але Google її не показуватиме.
+   */
   noindex: boolean;
-  is_draft: boolean;
+  is_draft?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1114,15 +1132,18 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface Setting {
   id: string;
-  /**
-   * Тільки одне місце: інакше об’єкти задвояться.
-   */
   properties_source: 'plektan' | 'admin';
+  /**
+   * З них сайт рахує ціни в доларах для фільтра й сортування. Після збереження ціни всіх об’єктів перерахуються.
+   */
   exchange_rates: {
     UAH: number;
     EUR: number;
   };
   last_sync_at?: string | null;
+  /**
+   * Службове: звідки синхронізація продовжить наступного разу.
+   */
   sync_cursor?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;

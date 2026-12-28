@@ -74,13 +74,13 @@ Why (stack review, 2026-11-16):
   - [x] a lead is stored before Plektan and Telegram are called; failures are recorded and retried (fixture mode).
   - [x] sync in fixture mode creates, updates and hides properties; photos land in storage.
 
-### [ ] 5. Payload admin replaces the own admin
+### [x] 5. Payload admin replaces the own admin
 - **Build:** custom views where the stock admin falls short (lead filters and statuses, photo ordering); Payload admin moves to `/admin`; the old admin, Supabase Auth and the Supabase driver are removed.
 - **Agent:** designer + backend · **Model:** sonnet
 - **Accept:**
-  - [ ] an admin can do everything specs 007, 008, 009 and 015 allow, in Payload.
-  - [ ] no forgot-password link or endpoint (403); an admin can set a new password for a realtor, a realtor can change their own.
-  - [ ] no Supabase code, dependency, migration, CI step or doc mention left; the in-memory demo driver is gone too.
+  - [x] an admin can do everything specs 007, 008, 009 and 015 allow, in Payload.
+  - [x] no forgot-password link or endpoint (403); an admin can set a new password for a realtor, a realtor can change their own.
+  - [x] no Supabase code, dependency, migration or CI step left; the in-memory demo driver is gone too (doc mentions: slice 7).
 
 ### [ ] 6. Development hosting: Vercel + Neon (free tiers)
 - **Build:** OpenNext and wrangler removed; the app deploys to Vercel Hobby against Neon Free (Neon–Vercel integration: a database branch per preview deploy); external scheduler (GitHub Actions or a Cloudflare Worker cron) for `/api/cron/*`; env list for this stage in `docs/setup.md`.
@@ -104,7 +104,7 @@ Why (stack review, 2026-11-16):
   - [ ] `/admin` without a valid Access JWT gets 403 even with the origin header; unit tests cover valid, expired and wrong-`aud` tokens.
   - [ ] health check and cron calls still work.
   - [ ] Core Web Vitals stay green (`pnpm perf`), images served resized.
-  - [ ] docs describe the new stack only; `pnpm diagrams` has no drift.
+  - [ ] docs describe the new stack only, with no Supabase mention (incl. `CLAUDE.md`, `README.md`, `.claude/agents/*`, `docs/process.md` safety rules, `conventions.md` `/cms` paths); `pnpm diagrams` has no drift.
 
 ## Known risks
 - Backups exist only in production (023). Development data on Neon Free is disposable.
@@ -115,6 +115,7 @@ Why (stack review, 2026-11-16):
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
 
 ## Open questions
+- Admin details (5b): Payload's small buttons get 44px only on touch screens (`pointer: coarse`); demo reset takes 10–13 s in dev (check on a production build).
 - **Decided in 5a (confirm at review):** only `admin` deletes, and only never-published drafts in admin mode; exchange rates and the source switch are admin-only; leads are read-only for staff; photos removed from a property or post are deleted; uploads ≤ 30 MB with randomised names; `slug` (once published), computed prices and sync columns are server-only.
 - HEIC photos aren't converted on the server (the old client-side resize is gone); R2 uploads' `Cache-Control` unchecked; CI job `payload-database` is now `database` (check branch protection; GitHub `DATA_DRIVER` variable and Supabase secrets are obsolete).
 - Agent photos from sync still go through `src/lib/r2` (local fallback `public/r2-local`, not served by `next start` when added after the build): slice 5 makes them a Payload upload.
@@ -149,3 +150,4 @@ Why (stack review, 2026-11-16):
 | 2026-12-28 | 3 | done | `DATA_DRIVER=payload` (third driver, default unchanged until slice 5) in `src/lib/db/payload/`: properties, posts, pages, agents, settings, assistant storage, favorites, visitors (demo stub Google on `customers`); not-yet-ported functions throw (lead writes, sync: slice 4; own admin: slice 5); revalidate hooks on CMS edits; contract suites on SQLite always and on Postgres with `PAYLOAD_CONTRACT_DB=postgres` (CI job `payload-database`, `postgres:18`); public HTML identical to `demo` except photo URLs (`/api/cms/.../file/`, plus `srcset`); UI check 62 passed on `payload`; accounts forced off on Postgres until 024; first-load JS unchanged |
 | 2026-12-28 | 4 | done | lead writes, deliveries (column-only updates, so the two channels don't overwrite each other), retries, sync upserts/hide/photos and AI usage on `payload`; sync moved behind a data driver (`src/lib/db/sync.ts`, Supabase path moved too, typecheck only); new `POST /api/cron/sync` for host cron (409 while running); `pnpm sync --fixtures` works on the SQLite demo; checked end to end: forms → `failed/1` → cron → `sent/2`, cron 401 without secret, sync fixture runs on SQLite and Neon dev |
 | 2026-12-28 | 5 (5a) | backend half done | Payload admin at `/admin` (`/cms` → 308); own admin, `/api/admin/*`, Supabase (code, `supabase/`, packages, CI job, env, build guard), in-memory demo driver, `src/lib/r2` and `@aws-sdk/client-s3` removed; `payload` is the only driver (SQLite without `DATABASE_URL`); admin rules of 007/008/009/015 as Payload hooks/validation with tests (source mode, prices + recompute on new rates, publish checks, limits); agent photos are a Payload upload (migrations `agent_photos`, `drop_agent_photo_url`, applied to Neon dev); forgot/reset password 403; demo reset endpoint; first-load JS `/` 234.5 → 230.6 KB. Old admin UI pieces moved to `src/features/cms/` for 5b. Doc mentions of Supabase: slice 7 |
+| 2026-12-28 | 5 (5b) | done | admin UI in Payload: leads list filters in the URL (`leadListWhereFromQuery`, `admin.baseFilter`) + delivery badges, read-only lead card with retry and AI transcript; property photo grid (drag and drop + keyboard, «Головне»), Ukrainian selects for Plektan codes (custom field, no migration), no-photo/no-coordinates notes, publish checks, Plektan-mode banner; settings source switch with the consequences dialog; TipTap Markdown field for posts and pages, SEO hints + SERP preview; pages defaults/restore; demo reset on the dashboard; Diplomat Hall logo, brand theme (light/dark, no shadows), «Забули пароль?» replaced by a note; `@payloadcms/ui` added as a direct dependency; screenshots 375/1280 light/dark reviewed |

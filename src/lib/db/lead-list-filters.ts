@@ -104,3 +104,31 @@ export const leadListWhere = ({ kind, from, to, q, failed }: LeadListFilters): W
   if (failed) and.push({ or: [{ plektan_status: { equals: "failed" } }, { telegram_status: { equals: "failed" } }] });
   return { and };
 };
+
+// ----- URL ------------------------------------------------------------------------------------
+
+/** The list's own URL keys (next to Payload's `page`, `sort`, `where`…): `?kind=ai&from=…&to=…&q=…&failed=1`. */
+export const LEAD_FILTER_KEYS = ["kind", "from", "to", "q", "failed"] as const;
+
+const isLeadKind = (value: unknown): value is LeadKind => ADMIN_LEAD_KINDS.some((kind) => kind === value);
+
+/** The filters from a parsed query string; anything unknown or malformed is dropped, never thrown. */
+export const leadFiltersFromQuery = (query: Record<string, unknown> | undefined): LeadListFilters => {
+  if (!query) return {};
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, SEARCH_MAX_LENGTH) : "";
+  return {
+    ...(isLeadKind(query.kind) ? { kind: query.kind } : {}),
+    ...(parseDay(query.from) ? { from: parseDay(query.from) } : {}),
+    ...(parseDay(query.to) ? { to: parseDay(query.to) } : {}),
+    ...(q ? { q } : {}),
+    ...(query.failed === "1" || query.failed === 1 || query.failed === true ? { failed: true } : {}),
+  };
+};
+
+export const hasLeadFilters = (filters: LeadListFilters): boolean => Object.keys(filters).length > 0;
+
+/** `admin.baseFilter` of the leads list: the filters in the URL as a `where`, or none. */
+export const leadListWhereFromQuery = (query: Record<string, unknown> | undefined): Where | null => {
+  const filters = leadFiltersFromQuery(query);
+  return hasLeadFilters(filters) ? leadListWhere(filters) : null;
+};

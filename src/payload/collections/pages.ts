@@ -2,6 +2,7 @@ import type { CollectionBeforeValidateHook, CollectionConfig, PayloadHandler } f
 import { ValidationError } from "payload";
 
 import { DEFAULT_PAGES, PAGE_LIMITS, PAGE_SLUGS, type PageSlug } from "../../constants/pages";
+import { SEO_RECOMMENDED } from "../../features/pages/page-seo";
 import { isSameOriginRequest } from "../../lib/http/same-origin";
 import type { Page } from "../../payload-types";
 import { adminOnly, anyone, isStaffUser, staffOnly } from "../access";
@@ -50,7 +51,12 @@ const restoreDefaults: PayloadHandler = async (req) => {
 export const Pages: CollectionConfig = {
   slug: "pages",
   labels: { singular: "Сторінка", plural: "Сторінки" },
-  admin: { group: "Сайт", useAsTitle: "title", defaultColumns: ["title", "slug", "updatedAt"] },
+  admin: {
+    group: "Сайт",
+    useAsTitle: "title",
+    defaultColumns: ["title", "slug", "updatedAt"],
+    components: { beforeListTable: ["/features/cms/pages/pages-defaults#PagesDefaults"] },
+  },
   access: { create: staffOnly, read: anyone, update: staffOnly, delete: adminOnly },
   disableDuplicate: true,
   hooks: { beforeValidate: [applyStaffPageRules] },
@@ -65,16 +71,90 @@ export const Pages: CollectionConfig = {
       unique: true,
       admin: { description: PAGE_SLUGS.join(", ") },
     },
-    { name: "body", type: "textarea", label: "Текст (Markdown)", defaultValue: "", maxLength: PAGE_LIMITS.body },
+    {
+      name: "page_tools",
+      type: "ui",
+      label: "Сторінка на сайті",
+      admin: { position: "sidebar", components: { Field: "/features/cms/pages/page-tools#PageTools" } },
+    },
+    {
+      name: "body",
+      type: "textarea",
+      label: "Текст",
+      defaultValue: "",
+      maxLength: PAGE_LIMITS.body,
+      admin: { components: { Field: "/features/cms/blog/markdown-field#MarkdownField" } },
+    },
     {
       type: "collapsible",
       label: "Для пошукових систем",
       fields: [
-        { name: "seo_title", type: "text", label: "Заголовок", maxLength: PAGE_LIMITS.seoTitle },
-        { name: "seo_description", type: "textarea", label: "Опис", maxLength: PAGE_LIMITS.seoDescription },
-        { name: "noindex", type: "checkbox", label: "Не показувати в пошуку", required: true, defaultValue: false },
+        {
+          name: "seo_title",
+          type: "text",
+          label: "Заголовок",
+          maxLength: PAGE_LIMITS.seoTitle,
+          admin: {
+            components: {
+              afterInput: [
+                {
+                  path: "/features/cms/seo/seo-hint#SeoHint",
+                  clientProps: {
+                    kind: "title",
+                    limit: PAGE_LIMITS.seoTitle,
+                    emptyText: `Порожньо — у пошуку буде заголовок сторінки з назвою агентства. Якщо заповнюєте, рекомендовано ${SEO_RECOMMENDED.title.min}–${SEO_RECOMMENDED.title.max} символів разом із назвою агентства.`,
+                  },
+                },
+              ],
+            },
+          },
+        },
+        {
+          name: "seo_description",
+          type: "textarea",
+          label: "Опис",
+          maxLength: PAGE_LIMITS.seoDescription,
+          admin: {
+            components: {
+              afterInput: [
+                {
+                  path: "/features/cms/seo/seo-hint#SeoHint",
+                  clientProps: {
+                    kind: "description",
+                    limit: PAGE_LIMITS.seoDescription,
+                    emptyText: `Порожньо — у пошуку буде загальний опис сайту. Якщо заповнюєте, рекомендовано ${SEO_RECOMMENDED.description.min}–${SEO_RECOMMENDED.description.max} символів.`,
+                  },
+                },
+              ],
+            },
+          },
+        },
+        {
+          name: "noindex",
+          type: "checkbox",
+          label: "Не показувати в пошуку",
+          required: true,
+          defaultValue: false,
+          admin: { description: "Сторінка буде на сайті, але Google її не показуватиме." },
+        },
+        {
+          name: "serp_preview",
+          type: "ui",
+          label: "Вигляд у Google",
+          admin: {
+            components: { Field: { path: "/features/cms/seo/serp-preview-field#SerpPreviewField", clientProps: { kind: "page" } } },
+          },
+        },
       ],
     },
-    { name: "is_draft", type: "checkbox", label: "Показувати позначку «Чернетка»", required: true, defaultValue: false },
+    {
+      name: "is_draft",
+      type: "checkbox",
+      label: "Показувати позначку «Чернетка»",
+      required: true,
+      defaultValue: false,
+      // Only the privacy page shows it (the server clears it on the others).
+      admin: { condition: (data) => data.slug === "privacy" },
+    },
   ],
 };

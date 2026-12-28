@@ -3,24 +3,25 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useState } from "react";
 
-import { cn } from "@/lib/utils";
 import { createPostExtensions } from "./post-editor-extensions";
-import { POST_EDITOR_PROSE } from "./post-editor-styles";
-import { PostEditorToolbar } from "./post-editor-toolbar";
 import { PostEditorFallback } from "./post-editor-fallback";
+import { PostEditorToolbar } from "./post-editor-toolbar";
 import { PostLinkBar } from "./post-link-bar";
 
 type PostEditorProps = {
-  /** Id of the editable area (the field's label points at it). */
+  /** Id of the editable area. */
   id: string;
+  /** Id of the visible field label: names the editable area. */
+  labelledBy: string;
   initialMarkdown: string;
   onChange: (markdown: string) => void;
+  readOnly?: boolean;
   invalid?: boolean;
   describedBy?: string;
 };
 
-/** The visual editor: TipTap in, Markdown out. Loaded only on the admin post pages (`post-body-field.tsx`). */
-export const PostEditor = ({ id, initialMarkdown, onChange, invalid, describedBy }: PostEditorProps) => {
+/** The visual editor: TipTap in, Markdown out. Loaded only in the admin (`markdown-field.tsx`). */
+export const PostEditor = ({ id, labelledBy, initialMarkdown, onChange, readOnly, invalid, describedBy }: PostEditorProps) => {
   const [linkOpen, setLinkOpen] = useState(false);
 
   const editor = useEditor({
@@ -28,15 +29,17 @@ export const PostEditor = ({ id, initialMarkdown, onChange, invalid, describedBy
     content: initialMarkdown,
     contentType: "markdown",
     immediatelyRender: false,
+    editable: !readOnly,
     editorProps: {
       attributes: {
         id,
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "Текст статті",
+        "aria-labelledby": labelledBy,
+        ...(readOnly ? { "aria-readonly": "true" } : {}),
         ...(invalid ? { "aria-invalid": "true" } : {}),
         ...(describedBy ? { "aria-describedby": describedBy } : {}),
-        class: "min-h-64 px-4 py-3 outline-none",
+        class: "dh-editor__area",
       },
     },
     onUpdate: ({ editor: e }) => onChange(e.getMarkdown()),
@@ -67,13 +70,10 @@ export const PostEditor = ({ id, initialMarkdown, onChange, invalid, describedBy
   const currentHref = String(editor.getAttributes("link").href ?? "");
 
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-xl border border-control bg-background transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
-        invalid && "border-destructive",
+    <div className="dh-editor" data-invalid={invalid ? "" : undefined} data-readonly={readOnly ? "" : undefined}>
+      {!readOnly && (
+        <PostEditorToolbar editor={editor} linkOpen={linkOpen} onToggleLink={() => setLinkOpen((open) => !open)} />
       )}
-    >
-      <PostEditorToolbar editor={editor} linkOpen={linkOpen} onToggleLink={() => setLinkOpen((open) => !open)} />
       {linkOpen && (
         <PostLinkBar
           initialHref={currentHref}
@@ -82,8 +82,8 @@ export const PostEditor = ({ id, initialMarkdown, onChange, invalid, describedBy
           onClose={closeLink}
         />
       )}
-      <div className="max-h-[70dvh] overflow-y-auto">
-        <EditorContent editor={editor} className={POST_EDITOR_PROSE} />
+      <div className="dh-editor__scroll">
+        <EditorContent editor={editor} className="dh-editor__content" />
       </div>
     </div>
   );

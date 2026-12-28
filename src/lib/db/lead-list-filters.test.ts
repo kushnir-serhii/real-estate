@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kyivDayBounds, leadListWhere, parseDay } from "./lead-list-filters";
+import { kyivDayBounds, leadFiltersFromQuery, leadListWhere, leadListWhereFromQuery, parseDay } from "./lead-list-filters";
 
 describe("leadListWhere", () => {
   it("is empty without filters", () => {
@@ -59,5 +59,20 @@ describe("kyivDayBounds", () => {
   it("crosses month and year ends; open ends are omitted", () => {
     expect(kyivDayBounds(undefined, "2026-12-31")).toEqual({ lt: "2026-12-31T22:00:00.000Z" });
     expect(kyivDayBounds()).toEqual({});
+  });
+});
+
+describe("leadFiltersFromQuery", () => {
+  it("keeps only valid values", () => {
+    expect(
+      leadFiltersFromQuery({ kind: "ai", from: "2026-02-30", to: "2026-03-01", q: "  Олена ", failed: "1", page: "2" }),
+    ).toEqual({ kind: "ai", to: "2026-03-01", q: "Олена", failed: true });
+    expect(leadFiltersFromQuery({ kind: "spam", failed: "0", q: "   " })).toEqual({});
+    expect(leadFiltersFromQuery(undefined)).toEqual({});
+  });
+
+  it("gives no where without filters", () => {
+    expect(leadListWhereFromQuery({ page: "1", sort: "-createdAt" })).toBeNull();
+    expect(leadListWhereFromQuery({ failed: "1" })).toEqual(leadListWhere({ failed: true }));
   });
 });

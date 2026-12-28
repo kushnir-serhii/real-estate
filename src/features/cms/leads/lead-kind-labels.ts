@@ -1,4 +1,5 @@
-import type { ADMIN_LEAD_KINDS } from "@/lib/db/lead-list-filters";
+// Relative imports only: the Payload config (leads collection) loads this file too.
+import type { ADMIN_LEAD_KINDS } from "../../../lib/db/lead-list-filters";
 
 export type LeadKind = (typeof ADMIN_LEAD_KINDS)[number];
 

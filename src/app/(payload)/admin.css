@@ -1,0 +1,1427 @@
+/*
+ * The Payload admin in the Diplomat Hall look (spec 022, slice 5b). Payload's own styles sit in
+ * `@layer payload-default`, so every unlayered rule here wins without `!important`.
+ *
+ * The palette follows the site (src/app/globals.css): cool neutrals with a faint blue tint, midnight text and main
+ * buttons (ivory in the dark theme), one royal-blue accent for links, focus and small marks. Controls are 4px, panels
+ * 12px, no drop shadows (hairline borders instead). Text pairs are WCAG AA in both themes.
+ */
+
+/* ----- Tokens -------------------------------------------------------------------------------------------- */
+
+:root {
+  /* Payload's neutral ramp (elevation-0 … 1000 in the light theme; the dark theme reads it backwards). */
+  --color-base-0: oklch(1 0 0);
+  --color-base-50: oklch(0.975 0.004 262);
+  --color-base-100: oklch(0.955 0.008 262);
+  --color-base-150: oklch(0.915 0.012 262);
+  --color-base-200: oklch(0.875 0.015 262);
+  --color-base-250: oklch(0.83 0.018 262);
+  --color-base-300: oklch(0.78 0.02 262);
+  --color-base-350: oklch(0.73 0.024 262);
+  --color-base-400: oklch(0.66 0.028 262);
+  --color-base-450: oklch(0.6 0.03 262);
+  --color-base-500: oklch(0.52 0.035 262);
+  --color-base-550: oklch(0.47 0.04 262);
+  --color-base-600: oklch(0.43 0.043 262);
+  --color-base-650: oklch(0.39 0.046 262);
+  --color-base-700: oklch(0.35 0.05 262);
+  --color-base-750: oklch(0.31 0.052 262);
+  --color-base-800: oklch(0.25 0.055 262);
+  --color-base-850: oklch(0.235 0.05 262);
+  --color-base-900: oklch(0.215 0.045 262);
+  --color-base-950: oklch(0.19 0.04 262);
+  --color-base-1000: oklch(0.16 0.035 262);
+
+  /* Payload's «success» ramp drives its focus and selection marks: the brand blue. */
+  --color-success-50: oklch(0.97 0.015 265);
+  --color-success-100: oklch(0.94 0.03 265);
+  --color-success-150: oklch(0.9 0.05 265);
+  --color-success-200: oklch(0.86 0.07 265);
+  --color-success-250: oklch(0.8 0.1 265);
+  --color-success-300: oklch(0.74 0.13 265);
+  --color-success-350: oklch(0.68 0.15 265);
+  --color-success-400: oklch(0.62 0.17 265);
+  --color-success-450: oklch(0.57 0.18 265);
+  --color-success-500: oklch(0.52 0.19 265);
+  --color-success-550: oklch(0.48 0.18 265);
+  --color-success-600: oklch(0.44 0.16 265);
+  --color-success-650: oklch(0.4 0.14 265);
+  --color-success-700: oklch(0.36 0.12 265);
+  --color-success-750: oklch(0.32 0.1 265);
+  --color-success-800: oklch(0.29 0.08 265);
+  --color-success-850: oklch(0.26 0.07 265);
+  --color-success-900: oklch(0.24 0.06 265);
+  --color-success-950: oklch(0.22 0.05 265);
+  --color-blue-500: oklch(0.52 0.19 265);
+
+  /* Our own tokens for the admin components (light theme). */
+  --dh-brand: oklch(0.52 0.19 265);
+  --dh-brand-text: oklch(0.5 0.19 265);
+  --dh-focus: oklch(0.52 0.19 265);
+  /* form control outline: 3:1 against the page */
+  --dh-control: oklch(0.6 0.03 258);
+  --dh-surface: var(--theme-elevation-0);
+  --dh-muted-bg: var(--theme-elevation-50);
+  --dh-border: var(--theme-elevation-150);
+  --dh-text: var(--theme-elevation-800);
+  --dh-muted-text: var(--theme-elevation-500);
+  --dh-success: oklch(0.46 0.12 150);
+  --dh-success-bg: oklch(0.46 0.12 150 / 10%);
+  --dh-warning: oklch(0.48 0.11 65);
+  --dh-warning-bg: oklch(0.48 0.11 65 / 10%);
+  --dh-danger: oklch(0.5 0.2 27);
+  --dh-danger-bg: oklch(0.5 0.2 27 / 9%);
+  --dh-radius-control: 4px;
+  --dh-radius-surface: 12px;
+  --dh-target: 44px;
+
+  --style-radius-s: var(--dh-radius-control);
+  --style-radius-m: var(--dh-radius-control);
+  --style-radius-l: var(--dh-radius-surface);
+
+  --font-body: var(--font-sofia-sans-cyrillic), var(--font-sofia-sans), ui-sans-serif, system-ui, sans-serif;
+  --accessibility-outline: 2px solid var(--dh-focus);
+  --accessibility-outline-offset: 2px;
+}
+
+/* Payload sets 13px (12px below 1024px): too small for Sofia Sans and for people reading on a phone. Payload's layout is
+   in px, so only rem-sized text (inputs, our components) grows. */
+html[data-theme] {
+  font-size: 15px;
+}
+
+html[data-theme="light"] {
+  --theme-bg: var(--theme-elevation-0);
+  --theme-text: var(--theme-elevation-800);
+}
+
+html[data-theme="dark"] {
+  /* the dark ramp keeps the mid greys light enough for AA text on the midnight page */
+  --theme-elevation-400: oklch(0.62 0.03 262);
+  --theme-elevation-450: oklch(0.66 0.03 262);
+  --theme-elevation-500: oklch(0.72 0.03 262);
+  --theme-elevation-550: oklch(0.76 0.026 262);
+  --theme-bg: var(--theme-elevation-0);
+  --theme-input-bg: var(--theme-elevation-50);
+  --theme-text: var(--theme-elevation-800);
+
+  --dh-brand: oklch(0.78 0.11 265);
+  --dh-brand-text: oklch(0.78 0.11 265);
+  --dh-focus: oklch(0.78 0.11 265);
+  --dh-control: oklch(0.58 0.05 262);
+  --dh-success: oklch(0.78 0.14 150);
+  --dh-success-bg: oklch(0.78 0.14 150 / 12%);
+  --dh-warning: oklch(0.82 0.12 80);
+  --dh-warning-bg: oklch(0.82 0.12 80 / 12%);
+  --dh-danger: oklch(0.74 0.17 22);
+  --dh-danger-bg: oklch(0.74 0.17 22 / 12%);
+}
+
+/* ----- Base: no shadows, visible focus, brand links -------------------------------------------------------- */
+
+/* No drop shadows anywhere (conventions → Styling). Surfaces that relied on one get a hairline below. */
+html[data-theme] *,
+html[data-theme] *::before,
+html[data-theme] *::after {
+  box-shadow: none;
+}
+
+html[data-theme] :focus-visible {
+  outline: 2px solid var(--dh-focus);
+  outline-offset: 2px;
+}
+
+html[data-theme] input:focus-visible,
+html[data-theme] textarea:focus-visible,
+html[data-theme] select:focus-visible {
+  outline: 2px solid var(--dh-focus);
+  outline-offset: 0;
+}
+
+/* Form controls: a 3:1 outline (the default hairline is too faint to find a field). */
+html[data-theme] .field-type input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme] .field-type textarea,
+html[data-theme] .react-select .rs__control,
+html[data-theme] .dh-input {
+  border-color: var(--dh-control);
+}
+
+html[data-theme] .field-type input:not([type="checkbox"]):not([type="radio"]):read-only,
+html[data-theme] .field-type.read-only input,
+html[data-theme] .field-type.read-only textarea,
+html[data-theme] .field-type.read-only .rs__control {
+  border-color: var(--dh-border);
+}
+
+html[data-theme] .react-select .rs__control--is-focused {
+  outline: 2px solid var(--dh-focus);
+  outline-offset: 0;
+}
+
+/* Floating surfaces (menus, popups, drawers, toasts): a hairline instead of a shadow. */
+html[data-theme] .rs__menu,
+html[data-theme] .popup__content,
+html[data-theme] .popup-button-list,
+html[data-theme] .Toastify__toast,
+html[data-theme] .toast,
+html[data-theme] .date-time-picker .react-datepicker {
+  border: 1px solid var(--dh-border);
+}
+
+html[data-theme] .hamburger {
+  border: 1px solid var(--dh-border);
+}
+
+/* Touch screens: every Payload button and pill is at least 44px tall. */
+@media (pointer: coarse) {
+  html[data-theme] .btn,
+  html[data-theme] .pill,
+  html[data-theme] .nav__link,
+  html[data-theme] .hamburger,
+  html[data-theme] .popup-button {
+    min-height: var(--dh-target);
+  }
+}
+
+/* Narrow screens: a long breadcrumb shrinks (ellipsis) instead of pushing the account button off the screen. */
+.app-header__step-nav-wrapper,
+.app-header__controls-wrapper .step-nav {
+  min-width: 0;
+}
+.step-nav > :not(.step-nav__last) {
+  flex-shrink: 0;
+}
+.step-nav > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- Shared admin pieces (dh-*) ------------------------------------------------------------------------- */
+
+.dh-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.dh-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--dh-border);
+  border-radius: var(--dh-radius-surface);
+  background: var(--dh-surface);
+  color: var(--dh-text);
+}
+
+@media (min-width: 768px) {
+  .dh-panel {
+    padding: 20px 24px;
+  }
+}
+
+.dh-panel--muted {
+  background: var(--dh-muted-bg);
+}
+
+.dh-panel__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.dh-muted {
+  margin: 0;
+  color: var(--dh-muted-text);
+}
+
+.dh-small {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.dh-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--dh-radius-surface);
+  background: var(--dh-muted-bg);
+  color: var(--dh-text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.dh-note--warning {
+  background: var(--dh-warning-bg);
+}
+
+.dh-note--danger {
+  background: var(--dh-danger-bg);
+}
+
+.dh-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dh-note--warning svg {
+  color: var(--dh-warning);
+}
+
+.dh-note--danger svg {
+  color: var(--dh-danger);
+}
+
+.dh-note p {
+  margin: 0;
+}
+
+.dh-link {
+  color: var(--dh-brand-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.dh-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.dh-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.dh-result:empty {
+  display: none;
+}
+
+.dh-result svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dh-result--success {
+  color: var(--dh-success);
+}
+
+.dh-result--error {
+  color: var(--dh-danger);
+}
+
+.dh-result--info {
+  color: var(--dh-muted-text);
+}
+
+/* A plain button in the Payload look for our own components (Payload's <Button> is used where it fits). */
+.dh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--dh-target);
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--dh-radius-control);
+  background: var(--theme-elevation-800);
+  color: var(--theme-elevation-0);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.dh-button:hover:not(:disabled) {
+  background: var(--theme-elevation-700);
+}
+
+.dh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dh-button--secondary {
+  border-color: var(--dh-control);
+  background: var(--dh-surface);
+  color: var(--dh-text);
+}
+
+.dh-button--secondary:hover:not(:disabled) {
+  background: var(--theme-elevation-100);
+}
+
+.dh-button--ghost {
+  background: transparent;
+  color: var(--dh-text);
+}
+
+.dh-button--ghost:hover:not(:disabled) {
+  background: var(--theme-elevation-100);
+}
+
+.dh-button--danger {
+  background: var(--dh-danger);
+  color: var(--theme-elevation-0);
+}
+
+.dh-button--danger:hover:not(:disabled) {
+  background: var(--dh-danger);
+  opacity: 0.9;
+}
+
+.dh-button--icon {
+  width: var(--dh-target);
+  padding: 0;
+}
+
+.dh-button svg {
+  flex-shrink: 0;
+}
+
+.dh-input {
+  width: 100%;
+  min-height: var(--dh-target);
+  padding: 8px 12px;
+  border: 1px solid var(--dh-control);
+  border-radius: var(--dh-radius-control);
+  background: var(--theme-input-bg);
+  color: var(--dh-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.dh-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--dh-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.dh-spin {
+  animation: dh-spin 1s linear infinite;
+}
+
+@keyframes dh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dh-spin {
+    animation: none;
+  }
+}
+
+.dh-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dh-stack--tight {
+  gap: 4px;
+}
+
+.dh-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.dh-pre {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dh-out-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dh-out-link svg {
+  flex-shrink: 0;
+}
+
+.dh-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--dh-target);
+  color: var(--dh-text);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.dh-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--dh-brand);
+  cursor: pointer;
+}
+
+.dh-input-icon {
+  position: relative;
+}
+
+.dh-input-icon svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--dh-muted-text);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.dh-input-icon .dh-input {
+  padding-left: 40px;
+}
+
+select.dh-input {
+  appearance: auto;
+}
+
+.dh-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 24px;
+  border: 1px dashed var(--dh-border);
+  border-radius: var(--dh-radius-surface);
+  color: var(--dh-muted-text);
+}
+
+.dh-empty__title {
+  margin: 0;
+  color: var(--dh-text);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.dh-empty p {
+  margin: 0;
+}
+
+/* label/value pairs: one column on phones, label beside the value from 480px */
+.dh-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.dh-facts > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dh-facts dt {
+  color: var(--dh-muted-text);
+  font-size: 0.875rem;
+}
+
+.dh-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 480px) {
+  .dh-facts > div {
+    grid-template-columns: minmax(8rem, 12rem) 1fr;
+    gap: 12px;
+  }
+}
+
+/* ----- Branding: logo, sign-in -------------------------------------------------------------------------- */
+
+.dh-logo {
+  display: inline-grid;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 10px;
+  color: var(--dh-text);
+}
+
+.dh-logo__shield {
+  grid-row: 1;
+  width: auto;
+  height: 56px;
+}
+
+.dh-logo__rule {
+  grid-row: 1;
+  width: 1px;
+  height: 40px;
+  background: currentColor;
+}
+
+.dh-logo__wordmark {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-cormorant-sc), Georgia, serif;
+  font-size: 1.85rem;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+}
+
+.dh-logo__caption {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: center;
+  color: var(--dh-muted-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dh-icon {
+  display: block;
+  width: auto;
+  height: 28px;
+  color: var(--dh-text);
+}
+
+.dh-login-note {
+  margin-bottom: 24px;
+}
+
+.dh-login-note svg {
+  color: var(--dh-brand-text);
+}
+
+.dh-login-help {
+  margin-top: 16px;
+}
+
+/* No mail service (spec 022): the «Забули пароль?» link goes nowhere, `afterLogin` explains instead. */
+.login__form a[href$="/forgot"] {
+  display: none;
+}
+
+.dh-forgot {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.dh-forgot__brand {
+  display: flex;
+  justify-content: center;
+}
+
+.dh-forgot__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+/* ----- Dashboard ---------------------------------------------------------------------------------------- */
+
+.dh-dashboard-demo {
+  margin-bottom: 32px;
+}
+
+/* ----- Leads -------------------------------------------------------------------------------------------- */
+
+/* Our search replaces Payload's: it finds a phone by its digits, whatever the spacing. */
+.collection-list--leads .search-bar > svg,
+.collection-list--leads .search-bar .search-filter {
+  display: none;
+}
+
+.collection-list--leads .search-bar {
+  justify-content: flex-end;
+}
+
+.collection-list--leads:has(.dh-lead-filters[data-empty]) .no-results {
+  display: none;
+}
+
+.dh-lead-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0 20px;
+}
+
+.dh-lead-filters__form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 12px;
+}
+
+.dh-lead-filters__search,
+.dh-lead-filters__failed {
+  grid-column: 1 / -1;
+}
+
+.dh-lead-filters__field:first-of-type {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1024px) {
+  .dh-lead-filters__form {
+    grid-template-columns: minmax(14rem, 2fr) minmax(10rem, 1.2fr) minmax(9rem, 1fr) minmax(9rem, 1fr) auto;
+  }
+
+  .dh-lead-filters__search,
+  .dh-lead-filters__failed,
+  .dh-lead-filters__field:first-of-type {
+    grid-column: auto;
+  }
+}
+
+.dh-lead-filters__summary {
+  justify-content: space-between;
+  min-height: var(--dh-target);
+}
+
+.dh-lead-filters__summary p {
+  margin: 0;
+}
+
+.dh-delivery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dh-delivery__channel {
+  color: var(--dh-muted-text);
+  font-size: 0.875rem;
+}
+
+.dh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--dh-radius-control);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.dh-badge--sent {
+  background: var(--dh-success-bg);
+  color: var(--dh-success);
+}
+
+.dh-badge--pending {
+  background: var(--dh-warning-bg);
+  color: var(--dh-warning);
+}
+
+.dh-badge--failed {
+  background: var(--dh-danger-bg);
+  color: var(--dh-danger);
+}
+
+.dh-badge--skipped {
+  background: var(--theme-elevation-100);
+  color: var(--dh-muted-text);
+}
+
+.dh-lead {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (min-width: 1024px) {
+  .dh-lead {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .dh-lead__delivery,
+  .dh-lead > section:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.dh-quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--dh-brand);
+  background: var(--dh-muted-bg);
+}
+
+.dh-channels {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .dh-channels {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.dh-channel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--dh-border);
+  border-radius: var(--dh-radius-surface);
+}
+
+.dh-channel__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.dh-channel__failed {
+  gap: 4px;
+}
+
+.dh-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dh-transcript__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: var(--dh-radius-surface);
+}
+
+.dh-transcript__item p {
+  margin: 0;
+}
+
+.dh-transcript__item--assistant {
+  background: var(--dh-muted-bg);
+}
+
+.dh-transcript__item--user {
+  border: 1px solid var(--dh-border);
+}
+
+.dh-transcript__role {
+  font-weight: 600;
+}
+
+.dh-transcript__text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dh-transcript__found {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.dh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.dh-skeleton {
+  display: block;
+  border-radius: var(--dh-radius-control);
+  background: var(--theme-elevation-100);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dh-skeleton {
+    animation: dh-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes dh-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ----- Properties --------------------------------------------------------------------------------------- */
+
+.dh-property-top {
+  margin-bottom: 24px;
+}
+
+.dh-properties-banner {
+  margin: 16px 0 20px;
+}
+
+.dh-publish-check {
+  margin-top: -8px;
+  margin-bottom: 24px;
+}
+
+.dh-coordinates-note {
+  margin-top: -8px;
+  margin-bottom: 24px;
+}
+
+/* Payload's plain list of photos is replaced by the grid (`photo-order.tsx`); its add buttons stay. */
+.dh-photos-field .upload--has-many {
+  display: none;
+}
+/* Read-only (Plektan mode, realtors): Payload still draws a disabled «Обрати з існуючих» box; the grid says it all. */
+.dh-photos-field.read-only .upload__dropzoneAndUpload,
+.dh-photos-field.read-only .dropzone,
+.dh-photos-field.read-only > .field-description {
+  display: none;
+}
+
+
+.dh-photos,
+.dh-photos__empty {
+  margin-bottom: 12px;
+}
+
+.dh-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dh-photos p {
+  margin: 0;
+}
+
+.dh-photos__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 480px) {
+  .dh-photos__grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+}
+
+.dh-photo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--dh-border);
+  border-radius: var(--dh-radius-surface);
+  background: var(--dh-surface);
+}
+
+.dh-photo[draggable="true"] {
+  cursor: grab;
+}
+
+.dh-photo[data-dragging] {
+  opacity: 0.5;
+  outline: 2px dashed var(--dh-brand);
+  outline-offset: 2px;
+}
+
+.dh-photo__media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--dh-muted-bg);
+}
+
+.dh-photo__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dh-photo__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  color: var(--dh-muted-text);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.dh-photo__number,
+.dh-photo__cover {
+  position: absolute;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--dh-radius-control);
+  background: var(--theme-elevation-800);
+  color: var(--theme-elevation-0);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.dh-photo__number {
+  left: 8px;
+}
+
+.dh-photo__cover {
+  right: 8px;
+}
+
+.dh-photo__actions {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px;
+  border-top: 1px solid var(--dh-border);
+}
+
+.dh-photo__actions .dh-button--icon {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+
+.dh-photo__remove:hover:not(:disabled) {
+  color: var(--dh-danger);
+}
+
+/* ----- Markdown editor (posts, pages) ------------------------------------------------------------------ */
+
+.dh-markdown-field {
+  margin-bottom: 24px;
+}
+
+.dh-editor {
+  overflow: hidden;
+  border: 1px solid var(--dh-control);
+  border-radius: var(--dh-radius-control);
+  background: var(--theme-input-bg);
+}
+
+.dh-editor:focus-within {
+  outline: 2px solid var(--dh-focus);
+  outline-offset: 0;
+}
+
+.dh-editor[data-invalid] {
+  border-color: var(--dh-danger);
+}
+
+.dh-editor[data-readonly] {
+  border-color: var(--dh-border);
+  background: var(--theme-elevation-100);
+}
+
+.dh-editor__toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--dh-border);
+  background: var(--dh-muted-bg);
+}
+
+.dh-editor__tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--dh-target);
+  height: var(--dh-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--dh-radius-control);
+  background: transparent;
+  color: var(--dh-text);
+  cursor: pointer;
+}
+
+.dh-editor__tool:hover:not(:disabled) {
+  background: var(--theme-elevation-100);
+}
+
+.dh-editor__tool[aria-pressed="true"] {
+  background: var(--theme-elevation-150);
+  color: var(--dh-brand-text);
+}
+
+.dh-editor__tool:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.dh-editor__divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--dh-border);
+}
+
+.dh-editor__link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--dh-border);
+  background: var(--dh-muted-bg);
+}
+
+.dh-editor__link .dh-label {
+  margin: 0;
+}
+
+.dh-editor__link-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .dh-editor__link-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dh-editor__link-row .dh-input {
+    flex: 1;
+  }
+}
+
+.dh-editor__scroll {
+  max-height: 70dvh;
+  overflow-y: auto;
+}
+
+.dh-editor__skeleton-body {
+  height: 16rem;
+  margin: 12px;
+}
+
+.dh-editor__area {
+  min-height: 16rem;
+  padding: 14px 16px;
+  outline: none;
+}
+
+/* The same look as the site's article (src/features/pages/markdown.tsx): keep both in sync. */
+.dh-editor__content {
+  color: var(--dh-text);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.dh-editor__content h2 {
+  margin: 1.75em 0 0.75em;
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dh-editor__content h3 {
+  margin: 1.5em 0 0.6em;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dh-editor__content h2:first-child,
+.dh-editor__content h3:first-child {
+  margin-top: 0;
+}
+
+.dh-editor__content p {
+  margin: 0 0 1em;
+}
+
+.dh-editor__content p:last-child {
+  margin-bottom: 0;
+}
+
+.dh-editor__content ul,
+.dh-editor__content ol {
+  margin: 0 0 1em;
+  padding-left: 1.5em;
+}
+
+.dh-editor__content ul {
+  list-style: disc;
+}
+
+.dh-editor__content ol {
+  list-style: decimal;
+}
+
+.dh-editor__content li::marker {
+  color: var(--dh-brand-text);
+}
+
+.dh-editor__content li p {
+  margin: 0;
+}
+
+.dh-editor__content blockquote {
+  margin: 1.25em 0;
+  padding-left: 1em;
+  border-left: 4px solid var(--dh-brand);
+}
+
+.dh-editor__content strong {
+  font-weight: 600;
+}
+
+.dh-editor__content a {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--dh-brand);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* ----- SEO ------------------------------------------------------------------------------------------------ */
+
+.dh-seo-hint-line {
+  margin: 6px 0 0;
+  color: var(--dh-muted-text);
+}
+
+.dh-seo-hint--error {
+  color: var(--dh-danger);
+  font-weight: 500;
+}
+
+.dh-seo-hint--warning {
+  color: var(--dh-warning);
+}
+
+.dh-seo-hint__ok {
+  color: var(--dh-success);
+  font-weight: 600;
+}
+
+.dh-serp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 0 24px;
+}
+
+.dh-serp__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--dh-border);
+  border-radius: var(--dh-radius-surface);
+  background: var(--dh-surface);
+}
+
+.dh-serp__card p {
+  margin: 0;
+}
+
+.dh-serp__noindex {
+  margin-bottom: 4px;
+  color: var(--dh-warning);
+}
+
+.dh-serp__url {
+  overflow: hidden;
+  color: var(--dh-muted-text);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dh-serp__title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--dh-brand-text);
+  font-size: 1.15rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dh-serp__description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--dh-muted-text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* ----- Settings: source of truth --------------------------------------------------------------------- */
+
+.dh-source {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.dh-source__set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dh-source__set p {
+  margin: 0;
+}
+
+.dh-source__options {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+@media (min-width: 768px) {
+  .dh-source__options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.dh-source__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--dh-target);
+  padding: 14px 16px;
+  border: 1px solid var(--dh-control);
+  border-radius: var(--dh-radius-surface);
+  background: var(--dh-surface);
+  cursor: pointer;
+}
+
+.dh-source__option[data-checked] {
+  border-color: var(--dh-brand);
+  outline: 1px solid var(--dh-brand);
+}
+
+.dh-source__option input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--dh-brand);
+  flex-shrink: 0;
+}
+
+.dh-source__option:has(input:focus-visible) {
+  outline: 2px solid var(--dh-focus);
+  outline-offset: 2px;
+}
+
+.dh-source__icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--dh-radius-control);
+  background: var(--dh-muted-bg);
+  color: var(--dh-text);
+}
+
+.dh-source__name {
+  font-weight: 600;
+}
+
+.dh-source__now {
+  color: var(--dh-muted-text);
+  font-weight: 400;
+}
+
+.dh-source__consequences {
+  margin: 8px 0 16px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* ----- Pages ---------------------------------------------------------------------------------------------- */
+
+.dh-pages-defaults {
+  margin: 16px 0 20px;
+}
+
+.dh-page-tools {
+  margin-bottom: 24px;
+}
+
+.dh-page-tools p {
+  margin: 0;
+}
+
+.dh-page-tools__name {
+  font-weight: 600;
+}

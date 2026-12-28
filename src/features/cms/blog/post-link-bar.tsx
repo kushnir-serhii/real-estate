@@ -3,9 +3,6 @@
 import { CircleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { normalizeLinkHref } from "./post-link";
 
 type PostLinkBarProps = {
@@ -43,7 +40,7 @@ export const PostLinkBar = ({ initialHref, onApply, onRemove, onClose }: PostLin
     <div
       role="group"
       aria-label="Посилання"
-      className="flex flex-col gap-2 border-b bg-muted/40 p-3"
+      className="dh-editor__link"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -52,15 +49,18 @@ export const PostLinkBar = ({ initialHref, onApply, onRemove, onClose }: PostLin
         }
       }}
     >
-      <Label htmlFor={`${id}-href`}>Адреса посилання</Label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
+      <label htmlFor={`${id}-href`} className="dh-label">
+        Адреса посилання
+      </label>
+      <div className="dh-editor__link-row">
+        <input
           ref={inputRef}
           id={`${id}-href`}
           type="text"
           inputMode="url"
           autoComplete="off"
           placeholder="https://…"
+          className="dh-input"
           value={value}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -74,25 +74,24 @@ export const PostLinkBar = ({ initialHref, onApply, onRemove, onClose }: PostLin
               apply();
             }
           }}
-          className="sm:flex-1"
         />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={apply}>
+        <div className="dh-row">
+          <button type="button" className="dh-button" onClick={apply}>
             Застосувати
-          </Button>
+          </button>
           {onRemove && (
-            <Button type="button" variant="outline" onClick={onRemove}>
+            <button type="button" className="dh-button dh-button--secondary" onClick={onRemove}>
               Прибрати
-            </Button>
+            </button>
           )}
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <button type="button" className="dh-button dh-button--ghost" onClick={onClose}>
             Закрити
-          </Button>
+          </button>
         </div>
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="flex items-start gap-1.5 text-sm font-medium text-destructive">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p id={`${id}-error`} role="alert" className="dh-result dh-result--error">
+          <CircleAlert size={16} aria-hidden="true" />
           {error}
         </p>
       )}

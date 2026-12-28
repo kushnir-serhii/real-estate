@@ -67,6 +67,20 @@ export default buildConfig({
     // One-click demo: the form is prefilled, nothing signs in by itself, so an
     // anonymous REST request stays anonymous. Never on Postgres.
     autoLogin: isDemoDatabase ? { email: DEMO_ADMIN.email, password: DEMO_ADMIN_PASSWORD, prefillOnly: true } : false,
+    // `28.12.2026, 14:05`, as on the site (the default `uk` format reads «грудня 28-е 2026, 2:05 ПП»).
+    dateFormat: "dd.MM.yyyy, HH:mm",
+    // Brand, sign-in notes and the demo reset (spec 022, slice 5b). Paths are relative to `src/`.
+    components: {
+      graphics: {
+        Logo: "/features/cms/branding/admin-logo#AdminLogo",
+        Icon: "/features/cms/branding/admin-icon#AdminIcon",
+      },
+      beforeLogin: ["/features/cms/branding/login-notes#LoginDemoNote"],
+      afterLogin: ["/features/cms/branding/login-notes#LoginPasswordNote"],
+      beforeDashboard: ["/features/cms/dashboard/demo-reset-panel#DemoResetPanel"],
+      // No mail service: the forgot-password page explains who sets a new password.
+      views: { forgot: { Component: "/features/cms/branding/forgot-password-view#ForgotPasswordView" } },
+    },
   },
   onInit: isDemoDatabase ? initDemoDatabase : undefined,
   i18n: { supportedLanguages: { uk }, fallbackLanguage: "uk" },
