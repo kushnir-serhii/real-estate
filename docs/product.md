@@ -69,7 +69,7 @@ Build order and status: [roadmap.md](roadmap.md). Later options (email + passwor
 ## Technical frame
 This is the stack the code runs on now. The target is Payload CMS + Postgres on a HostPro VPS: [022](specs/022-railway-payload.md), [023](specs/023-hostpro-vps.md).
 
-- Next.js (App Router, TypeScript) at the repo root, deployed to Cloudflare Workers via OpenNext. SSR/ISR for SEO.
+- Next.js (App Router, TypeScript) at the repo root, run as a Node server (spec 022; Payload CMS is being added). SSR/ISR for SEO.
 - **Demo mode:** `DATA_DRIVER=demo` (the default without Supabase env) swaps the data store, admin auth and photo storage for in-memory equivalents behind the same interfaces (`src/lib/db/`, `src/lib/demo/`); nothing is loaded from third parties (fonts, maps and badge are local). `pnpm install && pnpm dev` needs no Docker, keys or network. `DATA_DRIVER=supabase` is the real stack below.
 - Supabase Postgres (Pro) with RLS; Supabase Auth for the admin (email + password) and for visitors (Google only).
 - Cloudflare R2 for photos (WebP, 2–3 sizes), Turnstile against spam.

@@ -3,15 +3,15 @@
 Every slice is checked against these rules. If a rule gets in the way, raise it in the spec's open questions instead of breaking it quietly.
 
 ## Stack (don't add libraries without asking)
-Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui (Radix) · lucide-react · zod · `@supabase/supabase-js` + `@supabase/ssr` · `@opennextjs/cloudflare` (+ wrangler) · `@aws-sdk/client-s3` for R2 (or the R2 binding) · Playwright (UI check only) · `mermaid` (dev-only, renders `pnpm diagrams`). Versions are fixed in spec 001.
+Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui (Radix) · lucide-react · zod · `@supabase/supabase-js` + `@supabase/ssr` · Payload 3 (`payload`, `@payloadcms/next`, `@payloadcms/db-postgres`, `@payloadcms/db-sqlite`, `@payloadcms/translations`, all pinned to one version; `graphql`, `sharp`) · `@aws-sdk/client-s3` for R2 · Playwright (UI check only) · `mermaid` (dev-only, renders `pnpm diagrams`). Versions are fixed in spec 001.
 
 ## Files and folders
 **Every file and folder name is `kebab-case`.** Next.js reserved files keep their names (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, `sitemap.ts`, `robots.ts`).
 
 | What | Where | Inside |
 | --- | --- | --- |
-| Route | `src/app/(site)/catalog/[slug]/page.tsx` | `const PropertyPage = async (…) => …` + `export default` |
-| Admin route | `src/app/admin/…` | same; protected by the admin layout + `src/proxy.ts` |
+| Route | `src/app/(app)/(site)/catalog/[slug]/page.tsx` | `const PropertyPage = async (…) => …` + `export default` |
+| Admin route | `src/app/(app)/admin/…` | same; protected by the admin layout + `src/proxy.ts` |
 | API / cron / webhooks | `src/app/api/<name>/route.ts` | |
 | Server actions | `src/features/<domain>/actions.ts` | `'use server'` at the top |
 | Component | `src/features/<domain>/property-card.tsx` | `export const PropertyCard = …` |
@@ -25,6 +25,8 @@ Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui 
 | Supabase clients | `src/lib/supabase/public.ts`, `server.ts`, `admin.ts` | |
 | DB types | `src/lib/supabase/database.types.ts` | generated, never hand-edited |
 | Migrations | `supabase/migrations/<timestamp>_<name>.sql` | |
+| Payload | `src/payload.config.ts`, `src/payload/` (collections, access), routes in `src/app/(payload)/` | CMS admin at `/cms`, REST at `/api/cms` (spec 022) |
+| Payload generated | `src/payload-types.ts`, `src/app/(payload)/cms/importMap.js`, `src/migrations/` | from the Payload CLI, committed |
 
 - The file name is the kebab-case form of its main export. One exported component per file; small private helpers may stay next to it.
 - Our components are arrow functions with named exports; pages and layouts use default exports (Next.js). shadcn files keep their CLI style.
@@ -46,7 +48,8 @@ Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui 
 - Every route segment that loads data has `loading.tsx` (skeleton) and `error.tsx` (message + retry) where it makes sense.
 - Metadata via `generateMetadata`; canonical URLs always set.
 - Images: `next/image` (or `<img>` with explicit `width`/`height`, `srcset` from the R2 sizes, `loading="lazy"` below the fold). Never layout shift.
-- Runtime is Cloudflare Workers (OpenNext): no Node-only APIs (`fs`, `sharp`, native modules) in request code. Check new dependencies for Workers compatibility.
+- Runtime is a Node server (`next start`): Node APIs are fine in server code (Payload uses `sharp`). No host-specific packages or APIs (spec 022, portability rule).
+- Two root layouts: `src/app/(app)/layout.tsx` (site and own admin) and `src/app/(payload)/layout.tsx` (CMS). Unmatched URLs render `src/app/global-not-found.tsx`.
 
 ## Data (Supabase)
 - Three clients: `public.ts` (anon key, no cookies, for public cached reads), `server.ts` (anon key + user session, for pages and actions), `admin.ts` (service role — server only, sync and admin actions; `import 'server-only'`).
@@ -64,6 +67,11 @@ Next.js (App Router) · React · TypeScript (strict) · Tailwind 4 · shadcn/ui 
 - `supabase/seed.sql` is generated output: change `src/lib/demo/seed/`, run `pnpm seed:sql` and commit both (a test fails on drift). The generator (`src/lib/demo/seed/sql.ts`) writes dates relative to `now()` and inserts in foreign-key order; a new table with seed rows is added there.
 - Production-build guard (`src/lib/build-guard.ts`, run from `next.config.ts`): `DATA_DRIVER=supabase` without the public Supabase env fails the build; the `demo` driver builds with nothing and logs «demo mode». `getSiteUrl()` without `NEXT_PUBLIC_SITE_URL` falls back to localhost with a warning on `demo`, and fails the build on `supabase`.
 - A new data function adds: its type in `driver-types.ts`, both implementations, and a case in `src/lib/db/driver-contract.test.ts` (runs on the demo driver always, on Supabase when a local DB is reachable).
+
+## Payload (spec 022)
+- `DATABASE_URL` set = Postgres, empty = SQLite in `.data/` (demo). Postgres changes only through migrations: `pnpm payload migrate:create <name>`, then `pnpm payload migrate`; a production server applies them on start. Never edit an applied one (dropping the unused `payload` / `req` arguments of a new file, for `noUnusedParameters`, is the one edit).
+- Every collection states its `access` with the helpers in `src/payload/access.ts`: Payload's default lets in any signed-in user of any auth collection.
+- Files the Payload CLI loads use relative imports and never import `server-only`.
 
 ## Integrations
 - One client per service in `src/lib/<service>/`, typed, with a timeout and a **fixture mode** when the key is empty (fixtures in `src/lib/<service>/fixtures/`).

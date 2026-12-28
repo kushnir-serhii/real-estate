@@ -1,6 +1,6 @@
+import { withPayload } from "@payloadcms/next/withPayload";
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
-import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 import { toNextRedirects } from "./src/constants/redirects";
 import { SECURITY_HEADERS } from "./src/constants/security-headers";
@@ -9,7 +9,10 @@ import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
 const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
+    // Two root layouts (site, Payload admin): unmatched URLs render `app/global-not-found.tsx`.
+    globalNotFound: true,
   },
+  poweredByHeader: false,
   redirects: async () => toNextRedirects(),
   headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   turbopack: {
@@ -22,6 +25,23 @@ const nextConfig: NextConfig = {
   },
 };
 
+/**
+ * `withPayload`, minus one thing: its `Critical-CH` / `Accept-CH` / `Vary` headers (the admin's colour scheme) go to
+ * every path, so a public page would be requested twice on a first visit and cached per scheme. Keep them on the
+ * Payload admin only.
+ */
+const withCms = (config: NextConfig): NextConfig => {
+  const wrapped = withPayload(config, { devBundleServerPackages: false });
+  const headers = wrapped.headers;
+  return {
+    ...wrapped,
+    headers: async () =>
+      ((await headers?.()) ?? []).map((rule) =>
+        rule.headers.some((header) => header.key === "Critical-CH") ? { ...rule, source: "/cms/:path*" } : rule,
+      ),
+  };
+};
+
 const createConfig = (phase: string): NextConfig => {
   if (phase === PHASE_PRODUCTION_BUILD) {
     const driver = assertBuildEnv();
@@ -32,9 +52,7 @@ const createConfig = (phase: string): NextConfig => {
       for (const warning of demoBuildWarnings()) console.warn(`[demo mode] ${warning}`);
     }
   }
-  return nextConfig;
+  return withCms(nextConfig);
 };
 
 export default createConfig;
-
-initOpenNextCloudflareForDev();

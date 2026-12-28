@@ -1,6 +1,6 @@
 # 022 — Stack move: Payload CMS + Postgres on a plain Node server
 
-**Status:** ready · **Depends on:** 021 · **Route(s):** `/admin` (Payload), all public routes unchanged
+**Status:** in-progress · **Depends on:** 021 · **Route(s):** `/admin` (Payload), all public routes unchanged
 
 > **Approved 2026-12-28** (the client made the first payment: HostPro + its Postgres is the production stack). Production hosting is a HostPro VPS: [023](023-hostpro-vps.md) (Railway is dropped, the file name is kept so links don't break). Supabase is removed completely: code, dependencies, migrations, `supabase/`, CI steps and docs. Development database: the Neon project «Diplomat Hall» (`steep-mouse-84063882`, linked with `neon init`, env in `.env.local`), for development and tests only.
 
@@ -46,12 +46,12 @@ Why (stack review, 2026-11-16):
 
 ## Slices
 
-### [ ] 1. Payload in the app, SQLite locally
+### [x] 1. Payload in the app, SQLite locally
 - **Build:** add Payload with the SQLite adapter for dev/demo and the Postgres adapter behind `DATABASE_URL`; admin users collection with roles; Payload admin mounted at a temporary path (`/cms`) next to the current admin.
 - **Agent:** backend · **Model:** sonnet
 - **Accept:**
-  - [ ] `pnpm install && pnpm dev` works with no env, Docker or network; `/cms` opens with a seeded demo admin.
-  - [ ] typecheck, lint, test and build green.
+  - [x] `pnpm install && pnpm dev` works with no env, Docker or network; `/cms` opens with a seeded demo admin.
+  - [x] typecheck, lint, test and build green.
 
 ### [ ] 2. Collections and seed
 - **Build:** properties, media (→ R2, local files in demo), agents, leads, pages + SEO, settings, posts, `customers` (+ their saved properties); access rules; the demo seed loads into Payload.
@@ -114,6 +114,8 @@ Why (stack review, 2026-11-16):
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
 
 ## Open questions
+- Email adapter for Payload (password reset for staff, later visitor mail): none is set, so Payload warns at start and reset mails go nowhere. Needs a mail service (e.g. Resend); with 024 or a small spec of its own.
+- Slice 6: `drizzle-kit` (the SQLite schema push of the demo) may be missing from the Vercel server file trace; check `outputFileTracingIncludes` when the Vercel demo moves.
 - **Decided (2026-12-28):**
   - **Two kinds of users, two Payload auth collections.** `users`: realtors and admins, the only ones who can open `/admin` (roles `admin` = everything; `realtor` = leads, properties, posts, no users or settings). `customers`: site visitors with a personal account (saved properties on every device); `access.admin` is always false for them, they can never open the admin. A visitor who isn't signed in keeps saved properties in the browser only; after sign-in the browser list is merged into the account in the database (as in 019).
   - **Real Google sign-in on Payload is a separate spec (024).** In 022 the `customers` collection and the favorites move to Payload, and the demo keeps the stub Google consent page; on Postgres accounts stay `NEXT_PUBLIC_ACCOUNTS=off` until 024.
@@ -133,3 +135,4 @@ Why (stack review, 2026-11-16):
 | 2026-11-16 | — | review fixes | origin lock against Cloudflare bypass (slice 7), SSL Full not Strict, Railway backups are Pro-only, Postgres everywhere with SQLite only for the offline demo |
 | 2026-12-17 | — | Railway dropped, production is HostPro (023) | slice 6b deleted: replaced by spec 023; slice 7 keeps only the app side, the server and Cloudflare setup is 023 slice 3; the Railway backup scheme removed (backups are 023 slice 4) |
 | 2026-12-28 | — | approved, `ready` | answers recorded under «Open questions»: two user collections, Google sign-in moved to 024, demo on Payload + SQLite, Supabase removed completely, Neon project linked for development |
+| 2026-12-28 | 1 | done | Payload 3.97 at `/cms` (REST `/api/cms`, GraphQL off), SQLite demo (schema push on start, demo admin prefilled, one click) / Postgres + migrations when `DATABASE_URL` is set (initial migration applied to the Neon dev DB); `users` with roles `admin`/`realtor`; app moved under `src/app/(app)/` + `(payload)/` root layouts; OpenNext, wrangler and the R2 Worker binding removed already here (Payload can't run on Workers; CI builds and smokes `next start`); `"type": "module"`, `engines` Node ≥ 24.22, audit overrides `dompurify`, `@esbuild-kit/core-utils>esbuild`. First-load JS `/` +3.7 KB gz (Next error UI chunk of two root layouts) |

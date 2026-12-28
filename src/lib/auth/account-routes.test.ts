@@ -27,7 +27,7 @@ vi.mock("@/lib/db/user-favorites", async (importOriginal) => {
 
 const favorites = await import("@/app/api/account/favorites/route");
 const favoriteById = await import("@/app/api/account/favorites/[id]/route");
-const callback = await import("@/app/auth/callback/route");
+const callback = await import("@/app/(app)/auth/callback/route");
 const actions = await import("@/features/account/actions");
 const userFavorites = await import("@/lib/db/user-favorites");
 

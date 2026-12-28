@@ -1,11 +1,12 @@
 // Relative imports only: next.config.ts loads this file without the "@/" alias.
 import { resolveDataDriverFromEnv, type DataDriver } from "./data-driver";
 import { hasSupabasePublicEnv } from "./supabase/env";
+import { getDatabaseUrl, hasPayloadSecret, PAYLOAD_SECRET_REQUIRED } from "../payload/env";
 
 /**
  * Production-build guard. The `supabase` driver needs its public env at build time (`NEXT_PUBLIC_*` are inlined),
  * so a build without it fails with a clear message instead of shipping a site that can't reach its data.
- * The `demo` driver needs nothing. Returns the driver the build runs on.
+ * The `demo` driver needs nothing. Payload on Postgres (`DATABASE_URL`) needs `PAYLOAD_SECRET`. Returns the driver the build runs on.
  */
 export const assertBuildEnv = (env: Record<string, string | undefined> = process.env): DataDriver => {
   const driver = resolveDataDriverFromEnv(env);
@@ -15,6 +16,7 @@ export const assertBuildEnv = (env: Record<string, string | undefined> = process
         "Set them (docs/setup.md), or unset DATA_DRIVER to build the demo.",
     );
   }
+  if (getDatabaseUrl(env) !== null && !hasPayloadSecret(env)) throw new Error(PAYLOAD_SECRET_REQUIRED);
   return driver;
 };
 

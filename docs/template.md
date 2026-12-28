@@ -14,7 +14,7 @@ Edit the constants (all text is Ukrainian, all values are mock):
 | `src/constants/pages.ts` | built-in texts of «Головна», «Про агентство», «Контакти», «Політика конфіденційності» (shown while the `pages` row is empty) |
 | `src/constants/assistant.ts` | assistant name, role, greeting, FAQ and rules |
 | `src/app/admin/layout.tsx` | admin page titles (`Адмінка …`) |
-| `wrangler.jsonc`, `supabase/config.toml` | worker name, local Supabase `project_id` |
+| `supabase/config.toml` | local Supabase `project_id` |
 | `src/lib/geocode/client.ts` | the geocoder `User-Agent` (`DiplomatHallSync`) |
 | `.env.example` / production env | `NEXT_PUBLIC_SITE_URL` (the real domain) |
 
@@ -44,7 +44,7 @@ The demo runs on in-memory data from `src/lib/demo/seed/` (`properties.ts`, `pho
 In this order (details and steps: `docs/setup.md`):
 
 1. **Supabase** (database, auth, RLS). Then set `DATA_DRIVER=supabase`, apply migrations, create the first admin.
-2. **Cloudflare** (Workers deploy, R2 for photos) and `NEXT_PUBLIC_SITE_URL`.
+2. **Cloudflare** (R2 for photos) and a Node host and `NEXT_PUBLIC_SITE_URL`.
 3. **Turnstile** (spam check on lead forms).
 4. **Telegram bot** (new-lead alerts to the manager).
 5. **Plektan** (listing sync and lead channel), only if the agency uses it. The site works without it.

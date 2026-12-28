@@ -20,7 +20,6 @@ concurrency:
 env:
   DATA_DRIVER: demo
   NEXT_TELEMETRY_DISABLED: "1"
-  WRANGLER_SEND_METRICS: "false"
 
 jobs:
   audit:
@@ -48,12 +47,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - name: Build the Worker
-        run: pnpm exec opennextjs-cloudflare build
-      - name: Open the main pages in workerd
+      - name: Build
+        run: pnpm build
+      - name: Open the main pages
         run: |
-          pnpm exec opennextjs-cloudflare preview > worker.log 2>&1 &
-          pnpm smoke || { tail -50 worker.log; exit 1; }
+          pnpm start > server.log 2>&1 &
+          pnpm smoke || { tail -50 server.log; exit 1; }
 
   # Migrations from scratch, the seed, RLS and the driver contract on real Postgres.
   database:

@@ -6,10 +6,10 @@ Everything runs in **demo mode** out of the box: mock data in memory, no Docker,
 
 The demo is the same code on a different data driver, so leaving it is configuration, not a rewrite. Connect the accounts in the order of [template.md](template.md); the steps here are the switch itself.
 
-1. **Set the driver and the keys.** In Cloudflare (and in `.env.local` / `.dev.vars` to try it locally) set `DATA_DRIVER=supabase` plus `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` (see **Supabase**). A build with `DATA_DRIVER=supabase` and no public Supabase env fails on purpose. Leaving `DATA_DRIVER` empty also selects `supabase` as soon as the Supabase env is set.
+1. **Set the driver and the keys.** In the host's env (and in `.env.local` to try it locally) set `DATA_DRIVER=supabase` plus `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` (see **Supabase**). A build with `DATA_DRIVER=supabase` and no public Supabase env fails on purpose. Leaving `DATA_DRIVER` empty also selects `supabase` as soon as the Supabase env is set.
 2. **Unset the `DEMO_*` variables.** `DEMO_SESSION_SECRET` and `DEMO_UPLOAD_MAX_MB` only matter on the demo driver. On the `supabase` driver the demo sign-in button, `/api/demo/*` and the demo banner are gone (404).
 3. **Admin.** Create the first admin (see **Admin**); the one-click demo admin disappears.
-4. **Photos.** The demo keeps uploads in memory and needs no R2 binding, so `wrangler.jsonc` has none (deploying with a binding to a missing bucket fails). Create the R2 bucket and add the `PHOTOS_BUCKET` binding (see **Admin photos: R2 binding**).
+4. **Photos.** The demo keeps uploads in memory. Create the R2 bucket and set the `R2_*` variables (see **Admin photos: R2**).
 5. **Site URL.** Set `NEXT_PUBLIC_SITE_URL` (see **Site URL**). A demo build without it only warns and uses `http://localhost:3000`; a `supabase` build fails. Set the real number in `NEXT_PUBLIC_AGENCY_PHONE` (see **Agency phone**).
 6. **Replace the demo content.** Brand, contacts and texts in `src/constants/` (see [template.md](template.md)); the listings and pages in `src/lib/demo/seed/` are demo-only. `supabase/seed.sql` is that same demo data for a local Supabase: never seed production with it.
 7. Connect the rest: Turnstile, Telegram, Plektan (optional), the LLM key.
@@ -20,7 +20,7 @@ What the demo replaces, and what takes over:
 | --- | --- |
 | Data store: typed mock data in memory (`src/lib/demo/`); resets on restart and with «Скинути демо-дані» | Supabase Postgres with RLS (migrations below) |
 | Admin auth: one-click demo sign-in, a signed `httpOnly` cookie (`DEMO_SESSION_SECRET`) | Supabase Auth, email + password, `admins` table |
-| Photo storage: uploads kept in memory, served by `/api/demo/photos/...`; seed photos are the files in `public/placeholders/` | Cloudflare R2 (binding `PHOTOS_BUCKET`, public URL) |
+| Photo storage: uploads kept in memory, served by `/api/demo/photos/...`; seed photos are the files in `public/placeholders/` | Cloudflare R2 (S3 API, public URL) |
 | Fonts and maps: local fonts (Sofia Sans, Playfair Display, Cormorant SC), a static SVG map; nothing is loaded from third parties | unchanged: they stay local |
 | Plektan: `pnpm sync` prints a notice and exits 0; the Plektan badge is hidden | sync and badge once `PLEKTAN_API_KEY` is set |
 | Plektan leads, Telegram, Turnstile, LLM, geocoder: fixture modes while their keys are empty | the real services once their keys are set |
@@ -30,19 +30,30 @@ What the demo replaces, and what takes over:
 | Service | Status | Needed from |
 | --- | --- | --- |
 | Supabase | not connected: demo mode (mock data in memory); a local Supabase in Docker is optional, only to test the `supabase` driver | 002, 007 (auth) |
-| Cloudflare (Workers, R2) | not connected | deploy, 003 (R2) |
+| Cloudflare R2 | not connected | 003 |
 | Cloudflare Turnstile | not connected — the check passes in fixture mode, no widget | 006 |
 | Plektan | not connected — fixtures; 003 sync is ready, needs the API key and `PLEKTAN_*_ID`; leads are `skipped` until the key exists (local: `PLEKTAN_LEADS_FIXTURE`) | 003, 006 |
 | Telegram bot | not connected — the channel is `skipped` (local: `TELEGRAM_FIXTURE`) | 006 |
 | LLM | not connected — fixture assistant (scripted, answers without a key); set `LLM_API_KEY` (+ optional `LLM_MODEL`, default `gpt-4o-mini`) | 010 |
 
+## Payload CMS (spec 022, in progress)
+
+Needs Node 24.22 or newer. The CMS is at `/cms`, next to the current admin at `/admin`.
+
+| Variable | What |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string. Empty = the SQLite demo (`.data/payload.db`; `/tmp` on Vercel), which signs in as the demo admin by itself: **never deploy a real site without `DATABASE_URL`** |
+| `PAYLOAD_SECRET` | long random value (`openssl rand -hex 32`) that signs CMS sessions. Required with `DATABASE_URL` (the build fails without it); the demo falls back to a fixed dev secret. Server only |
+
+With Postgres: a production server applies the committed migrations (`src/migrations/`) on start; for development run `pnpm payload migrate` once and after pulling new ones. Then open `/cms` and create the first user (it becomes the admin).
+
 ## Site URL
 
-Set `NEXT_PUBLIC_SITE_URL` to the production domain (for example `https://diplomathall.example`, no trailing path) in Cloudflare, for **build and runtime** (`NEXT_PUBLIC_*` are inlined at build time). It sets `metadataBase` and canonical URLs. Empty means `http://localhost:3000` in `pnpm dev`. A production build (`pnpm build`, `pnpm preview`, `pnpm deploy`) on the `demo` driver warns and uses localhost; on the `supabase` driver it fails with a clear error if the value is empty or not a valid URL. For a local `supabase` build without a domain put `SEO_ALLOW_LOCALHOST=1` in `.env.local` (never in Cloudflare).
+Set `NEXT_PUBLIC_SITE_URL` to the production domain (for example `https://diplomathall.example`, no trailing path) in Cloudflare, for **build and runtime** (`NEXT_PUBLIC_*` are inlined at build time). It sets `metadataBase` and canonical URLs. Empty means `http://localhost:3000` in `pnpm dev`. A production build (`pnpm build`) on the `demo` driver warns and uses localhost; on the `supabase` driver it fails with a clear error if the value is empty or not a valid URL. For a local `supabase` build without a domain put `SEO_ALLOW_LOCALHOST=1` in `.env.local` (never in Cloudflare).
 
 ## Agency phone
 
-Set `NEXT_PUBLIC_AGENCY_PHONE` to the agency number in E.164 (`+380` and 9 digits, for example `+380671234567`) in Cloudflare as a **build** variable (and in `.env.local` / `.dev.vars` to try it locally). It is the only place the site reads the phone from (`src/constants/contacts.ts`): the header, footer, contacts page, mobile menu, JSON-LD, the Viber link and the fallback on property pages all follow it, shown as `+380 67 123 45 67`. Empty or not a Ukrainian number = the mock `+380 00 000 00 01`. `NEXT_PUBLIC_*` is inlined at build time, so a new number needs a rebuild and redeploy.
+Set `NEXT_PUBLIC_AGENCY_PHONE` to the agency number in E.164 (`+380` and 9 digits, for example `+380671234567`) as a **build** variable (and in `.env.local` to try it locally). It is the only place the site reads the phone from (`src/constants/contacts.ts`): the header, footer, contacts page, mobile menu, JSON-LD, the Viber link and the fallback on property pages all follow it, shown as `+380 67 123 45 67`. Empty or not a Ukrainian number = the mock `+380 00 000 00 01`. `NEXT_PUBLIC_*` is inlined at build time, so a new number needs a rebuild and redeploy.
 
 ## Supabase
 
@@ -55,9 +66,9 @@ From Project Settings → API:
 
 | Variable | Where it goes |
 | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, `.dev.vars`, Cloudflare (build **and** runtime: `NEXT_PUBLIC_*` are inlined at build time) |
+| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, host env (build **and** runtime: `NEXT_PUBLIC_*` are inlined at build time) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same |
-| `SUPABASE_SERVICE_ROLE_KEY` | `.env.local`, `.dev.vars`, Cloudflare runtime secret only. Never in the browser, never committed |
+| `SUPABASE_SERVICE_ROLE_KEY` | `.env.local`, host runtime secret only. Never in the browser, never committed |
 
 ### 3. Apply migrations
 From the repo root, on the branch that has been merged into `main`:
@@ -145,7 +156,7 @@ Apply `20261217120000_favorites.sql` (table above). It creates `favorites` with 
 
 ### 5. Things to know
 - Google's consent screen names the Supabase domain (`<project-ref>.supabase.co`), not the site, unless you buy a Supabase **custom domain** (paid add-on). The app name and logo come from the Google consent screen.
-- **Preview deployments** (`*.workers.dev`, branch URLs): signing in there sends the visitor back to the production domain, where the sign-in cookie doesn't exist, so it fails; Supabase also only redirects to the URLs listed above. Test Google sign-in on the production domain or on localhost; previews browse as anonymous visitors.
+- **Preview deployments** (branch URLs): signing in there sends the visitor back to the production domain, where the sign-in cookie doesn't exist, so it fails; Supabase also only redirects to the URLs listed above. Test Google sign-in on the production domain or on localhost; previews browse as anonymous visitors.
 - In-app browsers (Instagram, Facebook, Telegram, TikTok): Google refuses OAuth there, so `/sign-in` shows «Відкрийте сайт у звичайному браузері» instead of the button. Telegram's own browser often can't be told apart; a visitor there who signs in anyway sees Google's error.
 - A visitor deleting their account (`/account`) removes the user and their saved properties; leads they sent stay (they aren't linked to the account). An admin's account can't be deleted from `/account`.
 
@@ -157,7 +168,7 @@ A lead is always saved in Supabase first. Then, after the response, it goes to P
 1. In Telegram, open @BotFather → `/newbot` → pick a name and a username → copy the **bot token**.
 2. Create a group with the managers and add the bot to it (and give it permission to write).
 3. Get the chat id: send any message in the group, open `https://api.telegram.org/bot<token>/getUpdates` in a browser and read `message.chat.id` (a negative number for groups, for example `-1001234567890`).
-4. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_MANAGER_CHAT_ID` as **runtime secrets** in Cloudflare (and in `.dev.vars` / `.env.local` to try it locally). Both must be set, otherwise the channel is `skipped`.
+4. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_MANAGER_CHAT_ID` as **runtime secrets** in Cloudflare (and in `.env.local` to try it locally). Both must be set, otherwise the channel is `skipped`.
 
 ### Leads that arrived before a channel was connected
 A lead saved while a channel was off keeps that channel `skipped`. Once the keys are set, the retry cron (every 30 minutes) moves `skipped` back to `pending` for leads younger than 7 days and sends them in the same run; nothing is sent twice, and the two channels are independent. Older leads stay `skipped`: open the lead in the admin and press «Надіслати» for that channel (one attempt, any age). While a channel is still off nothing changes and no attempt is counted.
@@ -178,17 +189,13 @@ A lead saved while a channel was off keeps that channel `skipped`. Once the keys
 ### Plektan leads
 Leads use the same `PLEKTAN_API_KEY` as the sync; set it as a **runtime secret** in Cloudflare too (the sync only has it in GitHub Actions). Before launch, confirm with Plektan that regular buy / rent requests without an email are accepted from the site (the quick request needs an email).
 
-## Admin photos: R2 binding (spec 008 slice 4)
+## Admin photos: R2 (spec 008 slice 4)
 
-The admin uploads photos through `POST /api/admin/photos`, which writes to R2 using a Worker **binding** (no S3 keys needed on Cloudflare). Order in `src/lib/r2`: binding `PHOTOS_BUCKET`, else the S3 API (`R2_*`, used by `pnpm sync`), else local fixture mode (`public/r2-local/`).
+The admin uploads photos through `POST /api/admin/photos`, which writes to R2 with the S3 API (`R2_*`, the same as `pnpm sync`); without all four values `src/lib/r2` writes to `public/r2-local/` (fixture mode).
 
 1. Create the R2 bucket (the same one the sync writes to) and enable its public access / custom domain.
-2. In `wrangler.jsonc` add (not added yet: deploying with a missing bucket fails):
-   ```jsonc
-   "r2_buckets": [{ "binding": "PHOTOS_BUCKET", "bucket_name": "<bucket>" }]
-   ```
-   then run `pnpm cf-typegen` to refresh `cloudflare-env.d.ts`.
-3. Set `NEXT_PUBLIC_R2_PUBLIC_URL` (the bucket's public base URL) in Cloudflare as a **build** variable too, since it is inlined into the client bundle; without it the site links photos to `/r2-local/...`.
+2. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` as server **runtime secrets**.
+3. Set `NEXT_PUBLIC_R2_PUBLIC_URL` (the bucket's public base URL) as a **build** variable too, since it is inlined into the client bundle; without it the site links photos to `/r2-local/...`.
 
 ## Plektan sync (GitHub Actions)
 

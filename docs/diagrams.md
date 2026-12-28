@@ -50,7 +50,7 @@ flowchart LR
     cron["Scheduled workflow<br/>GitHub Actions<br/>[real]"]
     cronnoop["Sync no-op in demo<br/>[mock]"]
 
-    app["Next.js app<br/>Cloudflare Workers via OpenNext<br/>[seam]"]
+    app["Next.js app<br/>Node server<br/>[seam]"]
     consts["Agency constants<br/>src/constants<br/>[mock]"]
 
     facade["Data facades<br/>src/lib/db<br/>[seam]"]
@@ -127,7 +127,7 @@ flowchart LR
 | `visitor` | — | A person browsing the catalog, using the favourites, the lead forms and the AI assistant. | `src/app/(site)` |
 | `manager` | — | An agency manager who receives a Telegram message for every new lead. | — |
 | `admin` | — | An agency admin who manages properties, photos, leads, pages, posts and settings. | `src/app/admin` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `wrangler.jsonc` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
 | `consts` | mock | The demo agency's name, contacts, texts and navigation, kept as constants until a real agency's data replaces them. | `src/constants/*` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/*`, `supabase/migrations/` |
@@ -137,7 +137,7 @@ flowchart LR
 | `adminsession` | seam | Answers who is calling the admin: a Supabase Auth user checked against admins, or the signed demo cookie. | `src/lib/auth/admin-session.ts` |
 | `session` | mock | A signed httpOnly cookie behind the one-click demo sign-in, with no account or network call. | `src/lib/demo/session.ts`, `DEMO_SESSION_SECRET` |
 | `photourl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
-| `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the Worker binding or the S3 API writes them. | `src/lib/r2/client.ts`, `R2_*`, `PHOTOS_BUCKET` |
+| `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
 | `photos` | mock | Photos uploaded in the demo admin, kept in memory and served by a demo route; the limit is set by an env variable. | `src/lib/demo/photos.ts`, `DEMO_UPLOAD_MAX_MB` |
 | `clients` | seam | One small client per external service; each picks the live API or its fixture from env on every call. | `src/lib/{plektan,telegram,llm,turnstile,geocode}/` |
 | `plektan` | real | The Plektan CRM API: the source of synced properties and agents, and the target of the leads that we send back. | `src/lib/plektan/client.ts`, `PLEKTAN_API_KEY` |
@@ -159,7 +159,7 @@ Every place where mock data lives, what reads it, and the one arrow that turns t
 
 ```mermaid
 flowchart LR
-    app["Next.js app<br/>Cloudflare Workers via OpenNext<br/>[seam]"]
+    app["Next.js app<br/>Node server<br/>[seam]"]
     facade["Data facades<br/>src/lib/db<br/>[seam]"]
     adminsession["admin-session.ts<br/>[seam]"]
     photourl["photo-url.ts<br/>[seam]"]
@@ -229,7 +229,7 @@ flowchart LR
 
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `wrangler.jsonc` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `adminsession` | seam | Answers who is calling the admin: a Supabase Auth user checked against admins, or the signed demo cookie. | `src/lib/auth/admin-session.ts` |
 | `photourl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
@@ -243,7 +243,7 @@ flowchart LR
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/store.ts`, `src/lib/demo/seed/*`, `src/lib/demo/db/*` |
 | `session` | mock | A signed httpOnly cookie behind the one-click demo sign-in, with no account or network call. | `src/lib/demo/session.ts`, `DEMO_SESSION_SECRET` |
 | `photos` | mock | Photos uploaded in the demo admin, kept in memory and served by a demo route; the limit is set by an env variable. | `src/lib/demo/photos.ts`, `DEMO_UPLOAD_MAX_MB` |
-| `r2local` | mock | Files the R2 client writes to a local folder when there is no bucket binding or key, so sync and uploads work offline. | `src/lib/r2/client.ts`, `public/r2-local` |
+| `r2local` | mock | Files the R2 client writes to a local folder when there are no bucket keys, so sync and uploads work offline. | `src/lib/r2/client.ts`, `public/r2-local` |
 | `plektanfx` | mock | Canned Plektan answers and canned lead results, so sync and lead delivery run locally without a key. | `src/lib/plektan/fixtures/*`, `PLEKTAN_FIXTURE_SET`, `PLEKTAN_LEADS_FIXTURE` |
 | `telegramfx` | mock | A fixture that logs the message instead of sending it, or fails on purpose to test the retry. | `src/lib/telegram/client.ts`, `TELEGRAM_FIXTURE` |
 | `llmfx` | mock | A scripted assistant that answers without any model, used when there is no API key. | `src/lib/llm/fixtures/*` |
@@ -373,7 +373,7 @@ classDiagram
 | `SupabaseAuth` | real | Supabase Auth with email and password; an admin is a user listed in the admins table. | `src/lib/supabase/{server,admin}.ts` |
 | `DemoSession` | mock | A signed httpOnly cookie behind the one-click demo sign-in, with no account or network call. | `src/lib/demo/session.ts`, `DEMO_SESSION_SECRET` |
 | `PhotoUrl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
-| `R2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the Worker binding or the S3 API writes them. | `src/lib/r2/client.ts`, `R2_*`, `PHOTOS_BUCKET` |
+| `R2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
 | `DemoPhotos` | mock | Photos uploaded in the demo admin, kept in memory and served by a demo route; the limit is set by an env variable. | `src/lib/demo/photos.ts`, `DEMO_UPLOAD_MAX_MB` |
 
 ## 4. Domain model
@@ -641,7 +641,7 @@ sequenceDiagram
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
 | `visitor` | — | A person browsing the catalog, using the favourites, the lead forms and the AI assistant. | `src/app/(site)` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `wrangler.jsonc` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/properties.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `cache` | seam | The Next.js data cache around every public read; its key includes the driver, and admin writes expire it by tag. | `unstable_cache` in `src/lib/db/*`, `src/lib/db/cache-tags.ts` |
 | `sbdriver` | real | The driver that runs the queries on Supabase Postgres; row-level security decides what each caller sees. | `src/lib/db/supabase/properties.ts`, `DATA_DRIVER=supabase` |
@@ -738,7 +738,7 @@ classDiagram
 | `agents` | real | The people shown as contacts on a property; Plektan agents are synced, others are added in the admin. | `supabase/migrations/20261028120000_properties.sql` |
 | `leads` | real | Every request a visitor sends, saved before any delivery, with the delivery state and retry data for Plektan and Telegram. | `supabase/migrations/20261028130000_leads_pages_settings.sql`, `20261028160000_lead_retry.sql` |
 | `settings` | real | The single settings row: which source owns properties, the sync cursor and the exchange rates. | `supabase/migrations/20261028130000_leads_pages_settings.sql` |
-| `R2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the Worker binding or the S3 API writes them. | `src/lib/r2/client.ts`, `R2_*`, `PHOTOS_BUCKET` |
+| `R2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
 
 ## 7. Plektan sync
 
@@ -835,8 +835,8 @@ sequenceDiagram
 | `mapper` | real | A pure function that turns a Plektan item and card into a properties row, parsing the price text and skipping partner or inactive items. | `src/lib/sync/map-property.ts`, `src/lib/sync/parse-price.ts` |
 | `geo` | seam | Finds coordinates for an address with Nominatim, or from fixed fixture answers when the contact email is empty. | `src/lib/geocode/client.ts`, `GEOCODER_CONTACT_EMAIL` |
 | `photos` | seam | The sync photo step: downloads each photo, makes WebP copies at three widths and writes them to R2 or to local files. | `src/lib/sync/sync-photos.ts`, `R2_*` |
-| `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the Worker binding or the S3 API writes them. | `src/lib/r2/client.ts`, `R2_*`, `PHOTOS_BUCKET` |
-| `site` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `wrangler.jsonc` |
+| `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
+| `site` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
 
 ## 8. Lead delivery
 
@@ -918,7 +918,7 @@ sequenceDiagram
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
 | `visitor` | — | A person browsing the catalog, using the favourites, the lead forms and the AI assistant. | `src/app/(site)` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/features/leads/submit-lead.ts`, `src/features/assistant/submit-assistant-lead.ts` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/features/leads/submit-lead.ts`, `src/features/assistant/submit-assistant-lead.ts` |
 | `turnstile` | real | Cloudflare Turnstile checks that a lead form was filled in by a person. | `src/lib/turnstile/verify.ts`, `TURNSTILE_SECRET_KEY` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/leads.ts`, `supabase/migrations/` |
@@ -982,7 +982,7 @@ sequenceDiagram
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
 | `cron` | real | A scheduled GitHub Actions workflow that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/cron/leads/route.ts`, `src/lib/cron/check-cron-secret.ts` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/cron/leads/route.ts`, `src/lib/cron/check-cron-secret.ts` |
 | `retry` | seam | One cron run: requeues skipped channels that are on, delivers due leads, then sends one alert per lead Plektan or Telegram never took. | `src/features/leads/retry-leads.ts`, `src/features/leads/retry-schedule.ts` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `deliver` | seam | Sends a saved lead to Plektan and Telegram, each channel on its own, and writes the result back on the lead. | `src/features/leads/deliver-lead.ts` |
@@ -1104,7 +1104,7 @@ sequenceDiagram
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
 | `visitor` | — | A person browsing the catalog, using the favourites, the lead forms and the AI assistant. | `src/app/(site)` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/assistant/route.ts`, `src/features/assistant/actions.ts` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/assistant/route.ts`, `src/features/assistant/actions.ts` |
 | `turn` | seam | Runs one visitor message: loads the chat, calls the model for up to three tool rounds, streams the reply and saves it with the spend. | `src/features/assistant/run-assistant-turn.ts` |
 | `limits` | seam | Checks message length, the visitor's request rate, the chat size and the monthly spend cap before any model call. | `src/features/assistant/assistant-limits.ts`, `ASSISTANT_RATE_LIMIT`, `LLM_MONTHLY_BUDGET_USD` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/assistant.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
@@ -1216,7 +1216,7 @@ sequenceDiagram
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
 | `admin` | — | An agency admin who manages properties, photos, leads, pages, posts and settings. | `src/app/admin` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/features/admin/auth-actions.ts`, `src/app/api/admin/photos/route.ts`, `src/app/api/demo/photos/[...key]/route.ts` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/features/admin/auth-actions.ts`, `src/app/api/admin/photos/route.ts`, `src/app/api/demo/photos/[...key]/route.ts` |
 | `guard` | seam | The proxy that runs on every admin path: it sends anonymous visitors to the sign-in page and keeps admin pages out of search results. | `src/proxy.ts`, `src/lib/supabase/proxy.ts` |
 | `adminsession` | seam | Answers who is calling the admin: a Supabase Auth user checked against admins, or the signed demo cookie. | `src/lib/auth/admin-session.ts` |
 | `auth` | real | Supabase Auth with email and password; an admin is a user listed in the admins table. | `src/lib/supabase/{server,admin}.ts` |
@@ -1224,7 +1224,7 @@ sequenceDiagram
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/admin-property-photos.ts`, `src/lib/db/property-permissions.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/admin-property-photos.ts`, `supabase/migrations/` |
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/db/admin-property-photos.ts`, `src/lib/demo/store.ts` |
-| `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the Worker binding or the S3 API writes them. | `src/lib/r2/client.ts`, `R2_*`, `PHOTOS_BUCKET` |
+| `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
 | `photos` | mock | Photos uploaded in the demo admin, kept in memory and served by a demo route; the limit is set by an env variable. | `src/lib/demo/photos.ts`, `DEMO_UPLOAD_MAX_MB` |
 | `photourl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
 
@@ -1309,7 +1309,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `visitor` | — | A person browsing the site who may sign in with Google to keep the saved properties on every device. | `src/app/(site)/sign-in`, `src/app/(site)/account` |
 | `favstore` | seam | The browser list in localStorage: the source when signed out, a cache when signed in, synced through the account API. | `src/features/favorites/favorites-store.ts` |
-| `app` | seam | The one Next.js app on Cloudflare Workers that serves the site, the admin and the API, and picks each backend by env. | `src/features/account/actions.ts`, `src/app/auth/callback/route.ts`, `src/app/api/account/favorites/route.ts` |
+| `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/features/account/actions.ts`, `src/app/auth/callback/route.ts`, `src/app/api/account/favorites/route.ts` |
 | `accountguard` | seam | The proxy on account paths: it refreshes the session, sends anonymous visitors to sign-in and keeps the signed-in hint cookie in step. | `src/proxy.ts`, `src/lib/supabase/proxy.ts` |
 | `usersession` | seam | Answers who the visitor is on this request: a Supabase Auth user or the signed demo cookie, and nobody when accounts are off. | `src/lib/auth/user-session.ts`, `NEXT_PUBLIC_ACCOUNTS` |
 | `visitorauth` | real | Supabase Auth with the Google provider: it creates the visitor on the first sign-in and keeps the PKCE session in cookies. | `src/lib/auth/drivers/supabase.ts`, `supabase/config.toml` |

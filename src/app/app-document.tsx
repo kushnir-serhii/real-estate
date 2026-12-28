@@ -11,7 +11,12 @@ import { sofiaSansCyrillic, sofiaSansHryvnia, sofiaSansLatin } from "./fonts/sof
 import { playfairDisplayCyrillic, playfairDisplayLatin } from "./fonts/playfair-display";
 import "./globals.css";
 
-export const metadata: Metadata = {
+/**
+ * The HTML document of the site and its own admin, shared by the `(app)` root layout and `global-not-found.tsx`.
+ * The Payload admin has its own document (`(payload)/layout.tsx`): none of this may reach it, or the other way round.
+ */
+
+export const APP_METADATA: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: { default: BRAND.siteTitle, template: `%s — ${BRAND.name}` },
   description: BRAND.siteDescription,
@@ -35,7 +40,7 @@ const FONT_VARIABLES = [
 
 const INIT_SCRIPTS = [THEME_INIT_SCRIPT, CATALOG_VIEW_INIT_SCRIPT];
 
-const RootLayout = ({ children }: { children: React.ReactNode }) => (
+export const AppDocument = ({ children }: { children: React.ReactNode }) => (
   <html lang="uk" className={FONT_VARIABLES} suppressHydrationWarning>
     <head>
       <script dangerouslySetInnerHTML={{ __html: [...INIT_SCRIPTS, ...(isAccountsEnabled() ? [ACCOUNT_INIT_SCRIPT] : [])].join(";") }} />
@@ -46,5 +51,3 @@ const RootLayout = ({ children }: { children: React.ReactNode }) => (
     <body>{children}</body>
   </html>
 );
-
-export default RootLayout;

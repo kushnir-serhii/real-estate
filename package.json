@@ -2,6 +2,7 @@
   "name": "real-estate",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "prebuild": "node scripts/clean-route-cache.mjs",
@@ -17,16 +18,19 @@
     "diagrams": "tsx scripts/gen-diagrams.ts",
     "seed:sql": "node --conditions=react-server --import tsx scripts/gen-seed-sql.ts",
     "lint": "eslint .",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "payload": "payload",
+    "payload:types": "payload generate:types",
+    "payload:importmap": "payload generate:importmap"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1158.0",
     "@neon/config": "^1.20.0",
     "@neon/env": "^2.2.1",
-    "@opennextjs/cloudflare": "^1.21.1",
+    "@payloadcms/db-postgres": "3.97.0",
+    "@payloadcms/db-sqlite": "3.97.0",
+    "@payloadcms/next": "3.97.0",
+    "@payloadcms/translations": "3.97.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "@tiptap/markdown": "^3.32.3",
@@ -35,13 +39,16 @@
     "@tiptap/starter-kit": "^3.32.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "graphql": "^16.15.0",
     "lucide-react": "^1.63.0",
     "next": "16.5.3",
+    "payload": "3.97.0",
     "radix-ui": "^1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.5",
     "tailwind-merge": "^3.7.0",
     "tw-animate-css": "^1.4.0",
     "zod": "^4.6.7"
@@ -56,13 +63,14 @@
     "eslint-config-next": "16.5.3",
     "mermaid": "12.3.0",
     "shadcn": "^4.23.0",
-    "sharp": "^0.35.5",
     "supabase": "2.98.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.175.0"
+    "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@10.28.2"
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=24.22.0"
+  }
 }
