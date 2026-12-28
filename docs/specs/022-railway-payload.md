@@ -114,7 +114,7 @@ Why (stack review, 2026-11-16):
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
 
 ## Open questions
-- Email adapter for Payload (password reset for staff, later visitor mail): none is set, so Payload warns at start and reset mails go nowhere. Needs a mail service (e.g. Resend); with 024 or a small spec of its own.
+- Email adapter for Payload (password reset for staff, later visitor mail): none is set yet, so Payload warns at start and reset mails go nowhere. **Decided (2026-12-28):** Resend, built in spec 024 together with Google sign-in, after 022.
 - Slice 6: `drizzle-kit` (the SQLite schema push of the demo) may be missing from the Vercel server file trace; check `outputFileTracingIncludes` when the Vercel demo moves.
 - **Decided (2026-12-28):**
   - **Two kinds of users, two Payload auth collections.** `users`: realtors and admins, the only ones who can open `/admin` (roles `admin` = everything; `realtor` = leads, properties, posts, no users or settings). `customers`: site visitors with a personal account (saved properties on every device); `access.admin` is always false for them, they can never open the admin. A visitor who isn't signed in keeps saved properties in the browser only; after sign-in the browser list is merged into the account in the database (as in 019).
