@@ -79,6 +79,7 @@ Why (stack review, 2026-11-16):
 - **Agent:** designer + backend · **Model:** sonnet
 - **Accept:**
   - [ ] an admin can do everything specs 007, 008, 009 and 015 allow, in Payload.
+  - [ ] no forgot-password link or endpoint (403); an admin can set a new password for a realtor, a realtor can change their own.
   - [ ] no Supabase code, dependency, migration, CI step or doc mention left; the in-memory demo driver is gone too.
 
 ### [ ] 6. Development hosting: Vercel + Neon (free tiers)
@@ -116,7 +117,7 @@ Why (stack review, 2026-11-16):
 ## Open questions
 - Not enforced in the CMS yet (slices 3–5): the «source of truth» mode, `price_usd` / `price_per_m2` on edit, recomputing prices when rates change, atomic AI usage counting, the `post-schemas.ts` limits; the 7-day sold window (anonymous reads are published only, the facade adds the window with `overrideAccess`).
 - Staff and customers share Payload's `payload-token` cookie: signing in as one replaces the other in the same browser (024).
-- Email adapter for Payload (password reset for staff, later visitor mail): none is set yet, so Payload warns at start and reset mails go nowhere. **Decided (2026-12-28):** Resend, built in spec 024 together with Google sign-in, after 022.
+- Email adapter for Payload (password reset for staff, later visitor mail): none is set yet, so Payload warns at start and reset mails go nowhere. **Decided (2026-12-28, revised):** no mail service for now. Visitors sign in with Google only (024); staff sign in with a password, and an admin sets a new one in the CMS when a realtor forgets it. Slice 5 hides «Забули пароль?» and turns Payload's forgot-password endpoint off (403), so no mail is ever attempted; the start-up warning about the missing email adapter is acceptable.
 - Slice 6: `drizzle-kit` (the SQLite schema push of the demo) may be missing from the Vercel server file trace; check `outputFileTracingIncludes` when the Vercel demo moves.
 - **Decided (2026-12-28):**
   - **Two kinds of users, two Payload auth collections.** `users`: realtors and admins, the only ones who can open `/admin` (roles `admin` = everything; `realtor` = leads, properties, posts, no users or settings). `customers`: site visitors with a personal account (saved properties on every device); `access.admin` is always false for them, they can never open the admin. A visitor who isn't signed in keeps saved properties in the browser only; after sign-in the browser list is merged into the account in the database (as in 019).
