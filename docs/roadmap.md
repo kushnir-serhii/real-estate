@@ -29,7 +29,7 @@ What belongs to each stage: [reference/stack.md](reference/stack.md) → «Фу�
 | 019 | [Visitor accounts with Google: saved properties on every device](specs/019-user-accounts.md) | done | 018 |
 | 020 | [Email + password accounts (optional, needs a mail service)](specs/020-email-accounts.md) | draft | 019 |
 | 021 | [Premium home: blue palette, Playfair headings, sharp shapes, price histogram, motion](specs/021-premium-home.md) | done | 018 |
-| 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | in-progress | 021 |
+| 022 | [Stack move: Payload CMS + Postgres on a plain Node server](specs/022-railway-payload.md) | done | 021 |
 | 023 | [Production on a HostPro VPS](specs/023-hostpro-vps.md) | draft | 022 |
 | 024 | [Visitor sign-in with Google on Payload](specs/024-google-sign-in-payload.md) | draft | 022 |
 

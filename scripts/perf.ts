@@ -101,7 +101,7 @@ const main = async () => {
     server = spawn('pnpm', ['exec', 'next', 'start', '-p', String(PORT)], {
       shell: true,
       stdio: 'ignore',
-      env: { ...process.env, DATABASE_URL: '', SEO_ALLOW_LOCALHOST: '1' },
+      env: { ...process.env, DATABASE_URL: '', SEO_ALLOW_LOCALHOST: '1', ORIGIN_SECRET: '', CF_ACCESS_TEAM_DOMAIN: '', CF_ACCESS_AUD: '' },
     })
   }
   try {

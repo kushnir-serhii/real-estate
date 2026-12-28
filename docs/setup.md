@@ -74,6 +74,7 @@ Vercel → Settings → Environment Variables. «Production» = deployments of `
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_MANAGER_CHAT_ID` | @BotFather | optional; empty = `skipped` | Production |
 | `PLEKTAN_API_KEY`, `PLEKTAN_COUNTRY_ID`, `PLEKTAN_REGION_ID`, `PLEKTAN_LOCALITY_ID`, `PLEKTAN_LANG` | Plektan account | optional | Production |
 | `GEOCODER_CONTACT_EMAIL` | a monitored email (Nominatim usage policy) | with the sync; empty = fake coordinates | Production |
+| `ORIGIN_SECRET`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `NEXT_PUBLIC_IMAGE_LOADER` | production behind Cloudflare only | leave empty on Vercel (no proxy in front: with `ORIGIN_SECRET` every request would get 403) | — |
 | `NEXT_PUBLIC_ACCOUNTS` | leave empty | no (forced off on Postgres until spec 024) | — |
 | `DEMO_SESSION_SECRET` | `openssl rand -hex 32` | SQLite demo only | Production, Preview |
 
@@ -102,6 +103,44 @@ All four `R2_*` values must be set, otherwise files go to the local disk.
 ### Turnstile (spam check on the forms)
 1. Cloudflare → Turnstile → Add widget → the site's hostname (add `localhost` only to test the real widget locally).
 2. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. An empty secret means the server check always passes, so never leave it empty on a real site.
+
+## Cloudflare in front (production)
+
+For the server of [spec 023](specs/023-hostpro-vps.md), where Cloudflare proxies the site. The app checks that requests really came through Cloudflare. Every value is empty in development and on Vercel, and the checks are then off. They are read when the app runs (restart after a change), except `NEXT_PUBLIC_IMAGE_LOADER`, which is inlined at build time.
+
+| Variable | Value |
+| --- | --- |
+| `ORIGIN_SECRET` | `openssl rand -hex 32`; the same value goes into the Cloudflare Transform Rule |
+| `ORIGIN_SECRET_PREVIOUS` | empty, except during a rotation |
+| `CF_ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` (Zero Trust → Settings) |
+| `CF_ACCESS_AUD` | Zero Trust → Access → Applications → the app → «Application Audience (AUD) Tag» |
+| `NEXT_PUBLIC_IMAGE_LOADER` | empty, or `cloudflare` |
+
+### Origin lock
+1. Cloudflare → the zone → Rules → Transform Rules → **Modify Request Header** → all incoming requests → **Set static** `X-Origin-Auth` = the value of `ORIGIN_SECRET`. «Set» replaces anything a visitor sends.
+2. Set `ORIGIN_SECRET` in the app's environment and restart.
+
+A request without the header gets 403, static files included. Two exceptions: `GET /api/health` (answers only `{"ok":true}` or 503) and `/api/cron/*` with the right `Authorization: Bearer <CRON_SECRET>` (the server's own cron). A build on Postgres without `ORIGIN_SECRET` prints a warning. To run `pnpm smoke` against a locked app, give it the same `ORIGIN_SECRET`.
+
+**Rotating `ORIGIN_SECRET`** (no downtime):
+1. In the app: `ORIGIN_SECRET` = the new value, `ORIGIN_SECRET_PREVIOUS` = the old one. Restart. Both are accepted.
+2. In the Transform Rule: put the new value. Check the site opens.
+3. In the app: clear `ORIGIN_SECRET_PREVIOUS`. Restart.
+
+### Access on the admin
+1. Zero Trust → Access → Applications → Self-hosted: **one** application (one AUD) with the paths `<domain>/admin` and `<domain>/api/cms`, policy «Allow» for the staff emails.
+2. Photo files under `/api/cms/*/file/` are public: add a second application for the path `<domain>/api/cms/*/file/*` with a «Bypass → Everyone» policy (the app doesn't ask for a token there).
+3. Set both `CF_ACCESS_*` and restart. Setting only one of them closes the admin with 403.
+
+The staff then pass Cloudflare's sign-in first and the CMS password second. Scripts that call `/api/cms` from outside need an Access service token.
+
+### Photos
+- By default the site uses the sizes made on upload (480, 960, 1600 px, WebP). The Node server never resizes on request.
+- Optional: Cloudflare → Images → Transformations → enable for the zone, allow the R2 public host as a source, set `NEXT_PUBLIC_IMAGE_LOADER=cloudflare` and rebuild. Only photos under `NEXT_PUBLIC_R2_PUBLIC_URL` go through `/cdn-cgi/image/…`.
+- Cache: files the app serves itself answer `Cache-Control: public, max-age=31536000, immutable`. Uploads to R2 carry no `Cache-Control` (the storage adapter has no option for it): on the R2 custom domain add a Cache Rule with a one-year Edge and Browser TTL.
+
+### Health check
+`GET /api/health` runs `SELECT 1`: 200 `{"ok":true}` or 503 `{"ok":false}`, never cached.
 
 ## Scheduled jobs
 

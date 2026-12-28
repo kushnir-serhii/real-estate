@@ -27,3 +27,11 @@ export const demoBuildWarnings = (env: Record<string, string | undefined> = proc
         "NEXT_PUBLIC_SITE_URL is empty or invalid: canonical URLs use http://localhost:3000. Set it to the real domain before deploying.",
       ];
 };
+
+/** A build on Postgres without the origin lock is allowed (Vercel has no Cloudflare proxy in front), but said aloud. */
+export const originLockWarnings = (env: Record<string, string | undefined> = process.env): string[] =>
+  isDemoEnv(env) || (env.ORIGIN_SECRET?.trim() ?? "") !== ""
+    ? []
+    : [
+        "ORIGIN_SECRET is empty: the app will answer requests that bypass Cloudflare. Set it where Cloudflare proxies the site (docs/setup.md).",
+      ];

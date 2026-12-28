@@ -30,6 +30,16 @@ export const nameUploadByToken: CollectionBeforeOperationHook = ({ args, req }) 
 
 const WEBP = { format: "webp", options: { quality: 80 } } as const;
 
+/**
+ * For files the app serves itself (no public R2, or R2 without a public URL). A file is never rewritten under the same
+ * name (staff uploads get a random one, sync and seed derive it from the photo's source), so it can be cached for a
+ * year. 404 and 500 answers don't pass through here.
+ */
+export const cacheFileResponses: NonNullable<UploadConfig["modifyResponseHeaders"]> = ({ headers }) => {
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  return headers;
+};
+
 const sizeFor = (width: number): ImageSize => ({
   name: `w${width}`,
   width,
@@ -51,4 +61,5 @@ export const imageUpload = (collection: string): UploadConfig => ({
   resizeOptions: { width: 1600, withoutEnlargement: true },
   imageSizes: PHOTO_WIDTHS.map(sizeFor),
   adminThumbnail: "w480",
+  modifyResponseHeaders: cacheFileResponses,
 });

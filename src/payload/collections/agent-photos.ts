@@ -1,7 +1,7 @@
 import type { CollectionConfig } from "payload";
 
 import { anyone, staffField, staffOnly } from "../access";
-import { nameUploadByToken, requireFile } from "./image-upload";
+import { cacheFileResponses, nameUploadByToken, requireFile } from "./image-upload";
 import { getMediaDir } from "../storage";
 
 /** Agent portraits: uploaded by staff, or copied from Plektan by the sync (`source_url`). One WebP, 256 px wide. */
@@ -19,6 +19,7 @@ export const AgentPhotos: CollectionConfig = {
     focalPoint: false,
     formatOptions: { format: "webp", options: { quality: 80 } },
     resizeOptions: { width: 256, withoutEnlargement: true },
+    modifyResponseHeaders: cacheFileResponses,
   },
   hooks: { beforeOperation: [nameUploadByToken], beforeValidate: [requireFile] },
   fields: [

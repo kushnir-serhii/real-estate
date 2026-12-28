@@ -4,7 +4,7 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 import { toNextRedirects } from "./src/constants/redirects";
 import { SECURITY_HEADERS } from "./src/constants/security-headers";
-import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
+import { assertBuildEnv, demoBuildWarnings, originLockWarnings } from "./src/lib/build-guard";
 import { isDemoEnv } from "./src/lib/data-driver";
 
 /** sharp's shared libraries (libvips) are loaded by the native module itself: the file trace misses them. */
@@ -26,8 +26,13 @@ const nextConfig: NextConfig = {
   // `.next/standalone` is a self-contained server: the Docker image of the production host (spec 023).
   output: "standalone",
   outputFileTracingIncludes: { "/**": isDemoEnv(process.env) ? [...SHARP_FILES, ...DEMO_FILES] : SHARP_FILES },
+  // Photos come ready-sized (spec 022): the Node server never runs the image optimiser (`/_next/image` is 404).
+  images: { unoptimized: true },
   experimental: {
     agentUpgrade: "security",
+    // `src/proxy.ts` runs on every request, and Next cuts a proxied body off at 10 MB by default: stay above the CMS
+    // upload limit (30 MB, `payload.config.ts`) plus the multipart overhead.
+    proxyClientMaxBodySize: "35mb",
     // Two root layouts (site, Payload admin): unmatched URLs render `app/global-not-found.tsx`.
     globalNotFound: true,
   },
@@ -72,8 +77,10 @@ const createConfig = (phase: string): NextConfig => {
   if (phase === PHASE_PRODUCTION_BUILD) {
     const demo = assertBuildEnv();
     // The config is loaded by several build processes: say it once.
-    if (demo && process.env.DIPLOMAT_HALL_BUILD_LOGGED !== "1") {
-      process.env.DIPLOMAT_HALL_BUILD_LOGGED = "1";
+    const logged = process.env.DIPLOMAT_HALL_BUILD_LOGGED === "1";
+    process.env.DIPLOMAT_HALL_BUILD_LOGGED = "1";
+    if (!logged) for (const warning of originLockWarnings()) console.warn(`[origin lock] ${warning}`);
+    if (demo && !logged) {
       console.log("[demo mode] building on mock data in SQLite (no DATABASE_URL): no database, Cloudflare or keys needed.");
       for (const warning of demoBuildWarnings()) console.warn(`[demo mode] ${warning}`);
     }

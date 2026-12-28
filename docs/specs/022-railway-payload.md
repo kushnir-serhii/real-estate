@@ -1,6 +1,6 @@
 # 022 — Stack move: Payload CMS + Postgres on a plain Node server
 
-**Status:** in-progress · **Depends on:** 021 · **Route(s):** `/admin` (Payload), all public routes unchanged
+**Status:** done · **Depends on:** 021 · **Route(s):** `/admin` (Payload), all public routes unchanged
 
 > **Approved 2026-12-28** (the client made the first payment: HostPro + its Postgres is the production stack). Production hosting is a HostPro VPS: [023](023-hostpro-vps.md) (Railway is dropped, the file name is kept so links don't break). Supabase is removed completely: code, dependencies, migrations, `supabase/`, CI steps and docs. Development database: the Neon project «Diplomat Hall» (`steep-mouse-84063882`, linked with `neon init`, env in `.env.local`), for development and tests only.
 
@@ -90,7 +90,7 @@ Why (stack review, 2026-11-16):
   - [x] no `@vercel/*` dependency or Vercel-only API in the code (portability rule).
   - [x] `docs/setup.md` lists every Vercel/Neon/Cloudflare variable and the cron setup.
 
-### [ ] 7. App side of the Cloudflare protection + docs
+### [x] 7. App side of the Cloudflare protection + docs
 - **Build:**
   - Image loader for Cloudflare Image Transformations (or sizes on upload).
   - **Origin lock (Cloudflare can't be bypassed).** The server side (firewall, Transform Rule, WAF, Access application) is 023 slice 3; the app checks:
@@ -100,11 +100,11 @@ Why (stack review, 2026-11-16):
   - Update `CLAUDE.md`, `product.md`, `conventions.md`, `diagrams.md`.
 - **Agent:** backend · **Model:** sonnet (docs: haiku)
 - **Accept:**
-  - [ ] a request to the origin without the secret header gets 403; with it, the site works.
-  - [ ] `/admin` without a valid Access JWT gets 403 even with the origin header; unit tests cover valid, expired and wrong-`aud` tokens.
-  - [ ] health check and cron calls still work.
-  - [ ] Core Web Vitals stay green (`pnpm perf`), images served resized.
-  - [ ] docs describe the new stack only, with no Supabase mention (incl. `CLAUDE.md`, `README.md`, `.claude/agents/*`, `docs/process.md` safety rules, `conventions.md` `/cms` paths); `pnpm diagrams` has no drift.
+  - [x] a request to the origin without the secret header gets 403; with it, the site works.
+  - [x] `/admin` without a valid Access JWT gets 403 even with the origin header; unit tests cover valid, expired and wrong-`aud` tokens.
+  - [x] health check and cron calls still work.
+  - [x] Core Web Vitals stay green (`pnpm perf`), images served resized.
+  - [x] docs describe the new stack only, with no Supabase mention (incl. `CLAUDE.md`, `README.md`, `.claude/agents/*`, `docs/process.md` safety rules, `conventions.md` `/cms` paths); `pnpm diagrams` has no drift.
 
 ## Known risks
 - Backups exist only in production (023). Development data on Neon Free is disposable.
@@ -115,6 +115,8 @@ Why (stack review, 2026-11-16):
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
 
 ## Open questions
+- R2 uploads get no long `Cache-Control` from the storage adapter: a Cloudflare Cache Rule on the R2 domain sets it (023). Draft property photos served by the app are `public` like the public R2 bucket (random URLs); accepted unless a client needs private drafts.
+- `/api/demo/reset` is not behind Access (demo only, staff login required). `HEAD` on a Payload file answers 404 (only `GET` is routed). A refused forwarded admin server action logs a harmless `Error: aborted` from Next.
 - Vercel limits request bodies to 4.5 MB, so most phone photos fail to upload on the Vercel stage (not on HostPro). Turn on R2 client uploads (`clientUploads` in `storage-s3` + R2 CORS) or accept it for development?
 - Previews and the stable Vercel site share one R2 bucket if given the same keys: separate Preview keys/bucket, or accept it?
 - 023: a Docker image built without `DATABASE_URL` prerenders demo pages; the image build needs a decision there.
@@ -155,3 +157,4 @@ Why (stack review, 2026-11-16):
 | 2026-12-28 | 5 (5a) | backend half done | Payload admin at `/admin` (`/cms` → 308); own admin, `/api/admin/*`, Supabase (code, `supabase/`, packages, CI job, env, build guard), in-memory demo driver, `src/lib/r2` and `@aws-sdk/client-s3` removed; `payload` is the only driver (SQLite without `DATABASE_URL`); admin rules of 007/008/009/015 as Payload hooks/validation with tests (source mode, prices + recompute on new rates, publish checks, limits); agent photos are a Payload upload (migrations `agent_photos`, `drop_agent_photo_url`, applied to Neon dev); forgot/reset password 403; demo reset endpoint; first-load JS `/` 234.5 → 230.6 KB. Old admin UI pieces moved to `src/features/cms/` for 5b. Doc mentions of Supabase: slice 7 |
 | 2026-12-28 | 5 (5b) | done | admin UI in Payload: leads list filters in the URL (`leadListWhereFromQuery`, `admin.baseFilter`) + delivery badges, read-only lead card with retry and AI transcript; property photo grid (drag and drop + keyboard, «Головне»), Ukrainian selects for Plektan codes (custom field, no migration), no-photo/no-coordinates notes, publish checks, Plektan-mode banner; settings source switch with the consequences dialog; TipTap Markdown field for posts and pages, SEO hints + SERP preview; pages defaults/restore; demo reset on the dashboard; Diplomat Hall logo, brand theme (light/dark, no shadows), «Забули пароль?» replaced by a note; `@payloadcms/ui` added as a direct dependency; screenshots 375/1280 light/dark reviewed |
 | 2026-12-28 | 6 | done | `output: "standalone"` + `outputFileTracingIncludes` (libvips always; drizzle-kit, libSQL and seed photos for builds without `DATABASE_URL`), checked by running the standalone server outside the repo with no `node_modules` (SQLite demo and Neon); `prebuild` runs `payload migrate` once over `DATABASE_URL_UNPOOLED`; pool size `DATABASE_POOL_MAX` (5 on Vercel); `/api/cron/sync` `maxDuration` 300; «Scheduled jobs» workflow curls `/api/cron/*` (skips while `CRON_SITE_URL`/`CRON_SECRET` are unset), runner sync manual only; `docs/setup.md` rewritten for Vercel + Neon + R2 + scheduler; no `@vercel/*`, only optional `VERCEL*` hints with non-Vercel paths |
+| 2026-12-28 | 7 | done | origin lock in `src/proxy.ts` (`ORIGIN_SECRET`, `ORIGIN_SECRET_PREVIOUS` for rotation; exemptions `/api/health` and `/api/cron/*` with `CRON_SECRET`), Cloudflare Access JWT on `/admin` + `/api/cms` (`jose`, cached JWKS; photo files stay public; one of two `CF_ACCESS_*` set = admin closed), `/api/health` (SELECT 1 → 200/503), `images.unoptimized` + optional Cloudflare loader, robots allow photo files, one-year cache on local photo files, `proxyClientMaxBodySize` 35 MB; docs rewritten for Payload + Postgres (README, product, conventions, process, template, diagrams, stack, `CLAUDE.md`, backend agent; 020 marked for re-plan); `pnpm perf`: `/` 232.6 KB, LCP 0.9 s, CLS 0.024 |
