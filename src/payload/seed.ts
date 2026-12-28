@@ -6,6 +6,7 @@ import type { CollectionSlug, DataFromCollectionSlug, Payload, RequiredDataFromC
 
 import { buildDemoSeed } from "../lib/demo/seed";
 import { PHOTO_WIDTHS, PREPARED_UPLOAD } from "./collections/image-upload";
+import { SKIP_REVALIDATE } from "./hooks/revalidate";
 import { getMediaDir, readR2Config } from "./storage";
 
 /**
@@ -15,6 +16,9 @@ import { getMediaDir, readR2Config } from "./storage";
  */
 
 export type SeedReport = Partial<Record<CollectionSlug, number>>;
+
+// The demo seed loads while a page renders, where Next forbids revalidating (and nothing is cached yet).
+const QUIET = { [SKIP_REVALIDATE]: true };
 
 /** The cover file of a post has its own id: the post id in another block. */
 const coverId = (postId: string): string => postId.replace("-8003-", "-8008-");
@@ -67,7 +71,7 @@ export const seedDemoData = async (payload: Payload): Promise<SeedReport> => {
     const where = options.where ?? { id: { equals: (data as { id?: string }).id } };
     if (await exists(collection, where)) return false;
     const file = options.file ? { file: await options.file() } : {};
-    await payload.create({ collection, data, depth: 0, ...file });
+    await payload.create({ collection, data, depth: 0, context: QUIET, ...file });
     created[collection] = (created[collection] ?? 0) + 1;
     return true;
   };
@@ -94,7 +98,7 @@ export const seedDemoData = async (payload: Payload): Promise<SeedReport> => {
         collection: "property-photos",
         data: { ...data, ...(await copyUpload(payload, template, token(photo.id))) },
         // Lets a row in without a file in the request (`requireFile` in collections/image-upload.ts).
-        context: { [PREPARED_UPLOAD]: true },
+        context: { [PREPARED_UPLOAD]: true, ...QUIET },
         depth: 0,
       });
     } else {
@@ -102,6 +106,7 @@ export const seedDemoData = async (payload: Payload): Promise<SeedReport> => {
         collection: "property-photos",
         data,
         file: await placeholder(photo.r2_key, token(photo.id)),
+        context: QUIET,
         depth: 0,
       });
       if (canCopy) templates.set(photo.r2_key, doc);
@@ -208,6 +213,7 @@ export const seedDemoData = async (payload: Payload): Promise<SeedReport> => {
     const { exchange_rates, properties_source, last_sync_at, sync_cursor } = seed.settings;
     await payload.updateGlobal({
       slug: "settings",
+      context: QUIET,
       data: {
         // `{ UAH, EUR }` in the seed.
         exchange_rates: exchange_rates as { UAH: number; EUR: number },

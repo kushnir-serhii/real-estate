@@ -2,6 +2,7 @@ import type { GlobalConfig } from "payload";
 
 import { adminOnly } from "../access";
 import { selectOptions } from "../fields";
+import { revalidateSettings } from "../hooks/revalidate";
 
 const SOURCE_OF_TRUTH_LABELS = { plektan: "Plektan", admin: "Цей сайт" } as const;
 
@@ -14,6 +15,7 @@ export const Settings: GlobalConfig = {
   label: "Налаштування",
   admin: { group: "Сайт", hidden: ({ user }) => user?.collection !== "users" || user.role !== "admin" },
   access: { read: adminOnly, update: adminOnly },
+  hooks: { afterChange: [revalidateSettings] },
   fields: [
     {
       name: "properties_source",

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ACCOUNT_HINT_CLEAR_OPTIONS, ACCOUNT_HINT_COOKIE, ACCOUNT_HINT_SET_OPTIONS, ACCOUNT_HINT_VALUE, isAccountHint } from "@/lib/auth/account-hint";
 import { isAccountsEnabled } from "@/lib/auth/accounts";
 import { safeNextPath, SESSION_ENDED_PARAM } from "@/lib/auth/safe-next";
-import { isDemoMode } from "@/lib/data-driver";
+import { getDataDriver } from "@/lib/data-driver";
 import { DEMO_COOKIE_NAME, verifyDemoSession } from "@/lib/demo/session";
 import { DEMO_VISITOR_COOKIE_NAME, verifyVisitorSession } from "@/lib/demo/visitor-session";
 import type { Database } from "./database.types";
@@ -82,11 +82,13 @@ export const updateSession = async (request: NextRequest) => {
     return redirect;
   };
 
-  // Demo driver: the signed demo cookies decide (admin and visitor are separate cookies), no Supabase call (even
+  // `demo` and `payload`: the signed demo cookies decide (admin and visitor are separate cookies), no Supabase call (even
   // when its env happens to be set). The visitor's session version is checked by `getUserSession`, not here.
-  if (isDemoMode()) {
+  const driver = getDataDriver();
+  if (driver !== "supabase") {
+    // On `payload` nobody is signed in to the own admin (it has no data there).
     const validCookie = admin
-      ? (await verifyDemoSession(request.cookies.get(DEMO_COOKIE_NAME)?.value)) !== null
+      ? driver === "demo" && (await verifyDemoSession(request.cookies.get(DEMO_COOKIE_NAME)?.value)) !== null
       : account && (await verifyVisitorSession(request.cookies.get(DEMO_VISITOR_COOKIE_NAME)?.value)) !== null;
     // `/account` found the session ended elsewhere (it can see the version, this can't): believe it, or the two would
     // redirect to each other forever.

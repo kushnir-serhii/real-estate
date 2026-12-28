@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ACCOUNT_HINT_COOKIE } from "@/lib/auth/account-hint";
 import { markSignedOut } from "@/lib/auth/account-cookies";
-import { hasPublicData, isDemoMode } from "@/lib/data-driver";
+import { getDataDriver, hasPublicData } from "@/lib/data-driver";
 import { DEMO_COOKIE_NAME, DEMO_SESSION_MAX_AGE_S, signDemoSession } from "@/lib/demo/session";
 import { createClient } from "@/lib/supabase/server";
 import type { SignInState } from "./sign-in-state";
@@ -29,7 +29,9 @@ export const signIn = async (_prev: SignInState, formData: FormData): Promise<Si
   const rawEmail = formData.get("email");
   const email = typeof rawEmail === "string" ? rawEmail.trim().slice(0, 320) : "";
 
-  if (isDemoMode()) {
+  const driver = getDataDriver();
+  if (driver === "payload") return { status: "error", email, message: "Керування сайтом тепер за адресою /cms." };
+  if (driver === "demo") {
     return { status: "error", email, message: "У демо-режимі пароль не потрібен: натисніть «Увійти як демо-адміністратор»." };
   }
   if (!hasPublicData()) {
@@ -59,7 +61,7 @@ export const signIn = async (_prev: SignInState, formData: FormData): Promise<Si
 
 /** One click, no password: sets the signed demo cookie. Only on the demo driver; elsewhere it goes back to sign-in. */
 export const signInDemo = async (formData: FormData): Promise<void> => {
-  if (!isDemoMode()) redirect("/admin/sign-in");
+  if (getDataDriver() !== "demo") redirect("/admin/sign-in");
   (await cookies()).set(DEMO_COOKIE_NAME, await signDemoSession(), {
     httpOnly: true,
     sameSite: "lax",
@@ -71,9 +73,10 @@ export const signInDemo = async (formData: FormData): Promise<void> => {
 };
 
 export const signOut = async (): Promise<void> => {
-  if (isDemoMode()) {
+  const driver = getDataDriver();
+  if (driver === "demo") {
     (await cookies()).delete(DEMO_COOKIE_NAME);
-  } else if (hasPublicData()) {
+  } else if (driver === "supabase" && hasPublicData()) {
     const supabase = await createClient();
     await supabase.auth.signOut();
     // The admin and a visitor share one Supabase session: signing out here ends the visitor's too, so the browser must

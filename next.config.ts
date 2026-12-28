@@ -5,6 +5,7 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { toNextRedirects } from "./src/constants/redirects";
 import { SECURITY_HEADERS } from "./src/constants/security-headers";
 import { assertBuildEnv, demoBuildWarnings } from "./src/lib/build-guard";
+import { isDemoEnv } from "./src/lib/data-driver";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -46,9 +47,9 @@ const createConfig = (phase: string): NextConfig => {
   if (phase === PHASE_PRODUCTION_BUILD) {
     const driver = assertBuildEnv();
     // The config is loaded by several build processes: say it once.
-    if (driver === "demo" && process.env.DIPLOMAT_HALL_BUILD_LOGGED !== "1") {
+    if (isDemoEnv(process.env) && process.env.DIPLOMAT_HALL_BUILD_LOGGED !== "1") {
       process.env.DIPLOMAT_HALL_BUILD_LOGGED = "1";
-      console.log("[demo mode] building on mock data (DATA_DRIVER=demo): no Supabase, Cloudflare or keys needed.");
+      console.log(`[demo mode] building on mock data (DATA_DRIVER=${driver}): no Supabase, Cloudflare or keys needed.`);
       for (const warning of demoBuildWarnings()) console.warn(`[demo mode] ${warning}`);
     }
   }

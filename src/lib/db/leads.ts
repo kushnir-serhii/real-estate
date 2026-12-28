@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { LeadsDriver } from "./driver-types";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Enums = Database["public"]["Enums"];
@@ -34,10 +34,12 @@ export type ParsedLead = z.output<typeof createLeadSchema>;
 export type CreateLeadResult = { id: string; created: boolean };
 
 /** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
-const loadDriver = async (): Promise<LeadsDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/leads")).demoLeadsDriver
-    : (await import("@/lib/db/supabase/leads")).supabaseLeadsDriver;
+const loadDriver = (): Promise<LeadsDriver> =>
+  loadByDriver<LeadsDriver>({
+    demo: async () => (await import("@/lib/demo/db/leads")).demoLeadsDriver,
+    supabase: async () => (await import("@/lib/db/supabase/leads")).supabaseLeadsDriver,
+    payload: async () => (await import("@/lib/db/payload/leads")).payloadLeadsDriver,
+  });
 
 /**
  * Saves a lead (service role). Idempotent on `client_request_id`: a repeat call returns the

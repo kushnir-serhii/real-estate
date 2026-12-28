@@ -5,11 +5,12 @@ import { buildDemoSeed } from "@/lib/demo/seed";
 import { getDemoStore, resetDemoStore } from "@/lib/demo/store";
 import { ensureVisitorRecord } from "@/lib/demo/visitors";
 import type { UserFavoritesDriver } from "./driver-types";
+import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 import { newBrowserIds, USER_FAVORITES_MAX } from "./user-favorites-values";
 
 /**
  * Contract tests for the saved properties of a signed-in visitor: the same cases run against the demo driver
- * (always) and the Supabase driver (only when a local database with the service role key is reachable; skipped
+ * (always), the `payload` driver (always; throwaway SQLite, or Postgres in CI) and the Supabase driver (only when a local database with the service role key is reachable; skipped
  * otherwise). The Supabase run creates throwaway users through the service role, signs them in with the anon key
  * and hands the driver that client, so every statement runs under RLS like a real visitor's. Cases assert on the
  * lists of users they create themselves.
@@ -36,10 +37,10 @@ const runContract = (name: string, getHarness: () => Harness | Promise<Harness>,
     let h: Harness;
     beforeAll(async () => {
       h = await getHarness();
-    });
+    }, 180_000);
     afterAll(async () => {
       await h?.cleanup();
-    });
+    }, 120_000);
 
     it("a new visitor has an empty list", async () => {
       const { userId, driver } = await h.newVisitor();
@@ -223,6 +224,55 @@ describe("user favorites values", () => {
     expect(newBrowserIds([], many)).toEqual(many.slice(0, USER_FAVORITES_MAX));
   });
 });
+
+const payloadHarness = async (): Promise<Harness> => {
+  const { payload, close } = await openContractDatabase();
+  const { payloadUserFavoritesDriver } = await import("./payload/user-favorites");
+  const { ensureVisitorRecord: ensureCustomer } = await import("./payload/visitors");
+  const properties: string[] = [];
+  const visitors: string[] = [];
+  return {
+    newVisitor: async () => {
+      const userId = crypto.randomUUID();
+      await ensureCustomer(userId);
+      visitors.push(userId);
+      return { userId, driver: payloadUserFavoritesDriver };
+    },
+    createProperties: async (count) => {
+      // Hidden drafts: invisible to the public reads other contract tests count, but a valid target for a favorite.
+      const ids: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const doc = await payload.create({
+          collection: "properties",
+          data: {
+            slug: `fav-test-${crypto.randomUUID()}`,
+            title: "Тест обраного",
+            deal: "sell",
+            property_type: "flat",
+            source: "admin",
+            status: "hidden",
+            is_newbuilding: false,
+            is_exclusive: false,
+          },
+          depth: 0,
+        });
+        ids.push(doc.id);
+      }
+      properties.push(...ids);
+      return ids;
+    },
+    deleteProperty: async (id) => {
+      await payload.delete({ collection: "properties", id });
+    },
+    cleanup: async () => {
+      if (visitors.length > 0) await payload.delete({ collection: "customers", where: { id: { in: visitors } } });
+      if (properties.length > 0) await payload.delete({ collection: "properties", where: { id: { in: properties } } });
+      await close();
+    },
+  };
+};
+
+runContract(PAYLOAD_SUITE, payloadHarness, false);
 
 // Supabase run: needs the local stack and the service role key. Probed with a short timeout; skipped when absent.
 const probeSupabase = async (): Promise<boolean> => {

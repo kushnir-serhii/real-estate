@@ -75,3 +75,46 @@ jobs:
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           pnpm test src/lib/db | tee test.log
           if grep -q skipped test.log; then echo "::error::Supabase tests were skipped: the database was not reachable"; exit 1; fi
+
+  # The payload driver contract on Postgres (the major version of the Neon development database), spec 022.
+  payload-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # A throwaway database in this job: not secrets.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/cms
+      PAYLOAD_SECRET: ci-throwaway-secret
+      PAYLOAD_CONTRACT_DB: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrations and demo data
+        run: |
+          pnpm payload migrate
+          pnpm payload:seed
+      - name: Contract tests
+        shell: bash
+        run: |
+          pnpm test src/lib/db --reporter=verbose | tee test.log
+          if ! grep -q "payload (postgres)" test.log || grep "payload (postgres)" test.log | grep -q "↓"; then
+            echo "::error::the payload contract tests did not run on Postgres"
+            exit 1
+          fi

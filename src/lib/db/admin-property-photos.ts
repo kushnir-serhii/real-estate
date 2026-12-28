@@ -1,7 +1,8 @@
 import "server-only";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { Json } from "@/lib/supabase/database.types";
 import type { AdminPropertyPhotosDriver } from "./driver-types";
+import { notImplementedOnPayload } from "./payload/not-implemented";
 
 /**
  * Photo writes of the admin (service role). THE CALLER MUST RUN `requireAdmin()` AND CHECK
@@ -26,10 +27,12 @@ export type StoredPhotoRow = {
 
 export type PhotoWriteResult = { ok: true } | { ok: false; reason: "mismatch" };
 
-const loadDriver = async (): Promise<AdminPropertyPhotosDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/admin-property-photos")).demoAdminPropertyPhotosDriver
-    : (await import("@/lib/db/supabase/admin-property-photos")).supabaseAdminPropertyPhotosDriver;
+const loadDriver = (): Promise<AdminPropertyPhotosDriver> =>
+  loadByDriver<AdminPropertyPhotosDriver>({
+    demo: async () => (await import("@/lib/demo/db/admin-property-photos")).demoAdminPropertyPhotosDriver,
+    supabase: async () => (await import("@/lib/db/supabase/admin-property-photos")).supabaseAdminPropertyPhotosDriver,
+    payload: () => notImplementedOnPayload("the admin photos (use /cms)", 5),
+  });
 
 export const countPhotos = async (propertyId: string): Promise<number> => (await loadDriver()).countPhotos(propertyId);
 

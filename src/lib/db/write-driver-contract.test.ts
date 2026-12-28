@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { demoAssistantDriver } from "@/lib/demo/db/assistant";
 import { demoLeadsDriver } from "@/lib/demo/db/leads";
 import { buildDemoSeed } from "@/lib/demo/seed";
@@ -6,14 +6,22 @@ import { getDemoStore, resetDemoStore } from "@/lib/demo/store";
 import type { AssistantDriver, LeadsDriver } from "./driver-types";
 import { createLeadSchema } from "./leads";
 import type { CreateLeadInput } from "./leads";
+import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 
 /**
  * Contract tests for the write side (leads, delivery retry, assistant storage): the same cases run against the
  * demo driver (always) and the Supabase driver (only when a local database with the service role key is
- * reachable; skipped otherwise). Cases assert on the rows they create, never on the whole table.
+ * reachable; skipped otherwise). The `payload` driver runs the assistant storage cases; its leads come with spec 022
+ * slice 4. Cases assert on the rows they create, never on the whole table.
  */
 
 type Drivers = { leads: LeadsDriver; assistant: AssistantDriver };
+
+type AssistantHarness = {
+  assistant: AssistantDriver;
+  /** A stored lead to link a conversation to. */
+  newLeadId: () => Promise<string>;
+};
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -189,6 +197,15 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
         expect(await listed()).toBeUndefined();
       });
     });
+  });
+};
+
+const runAssistantContract = (name: string, getHarness: () => AssistantHarness | Promise<AssistantHarness>, skip: boolean) => {
+  describe.skipIf(skip)(`assistant storage driver contract: ${name}`, () => {
+    let d: AssistantHarness;
+    beforeAll(async () => {
+      d = await getHarness();
+    }, 180_000);
 
     describe("assistant storage", () => {
       it("creates a conversation with defaults and appends messages in order", async () => {
@@ -253,7 +270,7 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
         const conversation = await d.assistant.createConversation({});
         await d.assistant.markConversationTurnstileOk(conversation.id, "hash-b");
         await d.assistant.setConversationProposal(conversation.id, { proposal_id: "p1", summary: "s" });
-        const { id: leadId } = await newLead(d, { kind: "ai" });
+        const leadId = await d.newLeadId();
         await d.assistant.setConversationLead(conversation.id, leadId);
         const stored = await d.assistant.fetchConversation(conversation.id);
         expect(stored).toMatchObject({ turnstile_ok: true, ip_hash: "hash-b", lead_id: leadId });
@@ -297,11 +314,56 @@ const runWriteContract = (name: string, getDrivers: () => Drivers | Promise<Driv
   });
 };
 
-runWriteContract(
-  "demo",
-  () => {
-    resetDemoStore();
-    return { leads: demoLeadsDriver, assistant: demoAssistantDriver };
+const assistantHarness = (d: Drivers): AssistantHarness => ({
+  assistant: d.assistant,
+  newLeadId: async () => (await newLead(d, { kind: "ai" })).id,
+});
+
+const demoDrivers = (): Drivers => {
+  resetDemoStore();
+  return { leads: demoLeadsDriver, assistant: demoAssistantDriver };
+};
+
+runWriteContract("demo", demoDrivers, false);
+runAssistantContract("demo", () => assistantHarness(demoDrivers()), false);
+
+let closePayload: (() => Promise<void>) | undefined;
+afterAll(async () => {
+  await closePayload?.();
+}, 30_000);
+
+runAssistantContract(
+  PAYLOAD_SUITE,
+  async () => {
+    const { payload, close } = await openContractDatabase();
+    const { payloadAssistantDriver } = await import("./payload/assistant");
+    const leads: string[] = [];
+    closePayload = async () => {
+      if (leads.length > 0) await payload.delete({ collection: "leads", where: { id: { in: leads } } });
+      await close();
+    };
+    return {
+      assistant: payloadAssistantDriver,
+      newLeadId: async () => {
+        const doc = await payload.create({
+          collection: "leads",
+          data: {
+            kind: "ai",
+            name: "Тест Тестович",
+            phone: "+380 00 000 00 09",
+            consent_at: new Date().toISOString(),
+            client_request_id: crypto.randomUUID(),
+            plektan_status: "pending",
+            plektan_attempts: 0,
+            telegram_status: "pending",
+            telegram_attempts: 0,
+          },
+          depth: 0,
+        });
+        leads.push(doc.id);
+        return doc.id;
+      },
+    };
   },
   false,
 );
@@ -400,5 +462,15 @@ runWriteContract(
     leads: (await import("./supabase/leads")).supabaseLeadsDriver,
     assistant: (await import("./supabase/assistant")).supabaseAssistantDriver,
   }),
+  !supabaseReachable,
+);
+
+runAssistantContract(
+  "supabase (local database)",
+  async () =>
+    assistantHarness({
+      leads: (await import("./supabase/leads")).supabaseLeadsDriver,
+      assistant: (await import("./supabase/assistant")).supabaseAssistantDriver,
+    }),
   !supabaseReachable,
 );

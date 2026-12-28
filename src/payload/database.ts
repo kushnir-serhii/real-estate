@@ -22,5 +22,5 @@ const ids = { idType: "uuid", allowIDOnCreate: true } as const;
  */
 export const getDatabaseAdapter = (databaseUrl: string | null) =>
   databaseUrl === null
-    ? sqliteAdapter({ ...ids, client: { url: sqliteUrl() } })
+    ? sqliteAdapter({ ...ids, client: { url: sqliteUrl() }, wal: true, busyTimeout: 30_000 })
     : postgresAdapter({ ...ids, pool: { connectionString: databaseUrl }, push: false, prodMigrations: migrations });

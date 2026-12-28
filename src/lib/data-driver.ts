@@ -1,12 +1,14 @@
 import { z } from "zod";
 // Relative import: next.config.ts (build guard) loads this file without the "@/" alias.
 import { getSupabasePublicEnvOrNull, hasSupabasePublicEnv } from "./supabase/env";
+import { getDatabaseUrl } from "../payload/env";
 
 /**
- * Where the data comes from: `supabase` (Postgres + RLS) or `demo` (typed mock data in memory, no accounts, no Docker).
+ * Where the data comes from: `supabase` (Postgres + RLS), `demo` (typed mock data in memory, no accounts, no Docker)
+ * or `payload` (the CMS: Postgres when `DATABASE_URL` is set, else a SQLite demo file; spec 022, not the default yet).
  * `DATA_DRIVER` empty: `supabase` when the public Supabase env is set, otherwise `demo`.
  */
-export const DATA_DRIVERS = ["demo", "supabase"] as const;
+export const DATA_DRIVERS = ["demo", "supabase", "payload"] as const;
 export type DataDriver = (typeof DATA_DRIVERS)[number];
 
 const dataDriverSchema = z.enum(DATA_DRIVERS);
@@ -17,7 +19,7 @@ export const resolveDataDriver = (raw: string | undefined, supabaseConfigured: b
   if (value) {
     const parsed = dataDriverSchema.safeParse(value);
     if (!parsed.success) {
-      throw new Error(`Invalid DATA_DRIVER "${value}": use "demo" or "supabase", or leave it empty for auto.`);
+      throw new Error(`Invalid DATA_DRIVER "${value}": use "demo", "supabase" or "payload", or leave it empty for auto.`);
     }
     return parsed.data;
   }
@@ -32,13 +34,23 @@ export const resolveDataDriverFromEnv = (env: Record<string, string | undefined>
 export const getDataDriver = (): DataDriver =>
   resolveDataDriver(process.env.DATA_DRIVER, getSupabasePublicEnvOrNull() !== null);
 
-export const isDemoMode = (): boolean => getDataDriver() === "demo";
+const isDemo = (driver: DataDriver, env: Record<string, string | undefined>): boolean =>
+  driver === "demo" || (driver === "payload" && getDatabaseUrl(env) === null);
+
+/** Offline demo data (the in-memory store, or the CMS on SQLite): demo banner, stub Google sign-in. */
+export const isDemoMode = (): boolean => isDemo(getDataDriver(), process.env);
+
+/** Same on an explicit env object. */
+export const isDemoEnv = (env: Record<string, string | undefined>): boolean => isDemo(resolveDataDriverFromEnv(env), env);
+
+/** Loads the current driver's module; the others never enter the request. */
+export const loadByDriver = <T>(loaders: Record<DataDriver, () => Promise<T>>): Promise<T> => loaders[getDataDriver()]();
 
 /**
- * Can the public pages read data at all? Always in demo mode; on `supabase` only when its env is set
+ * Can the public pages read data at all? Always on `demo` and `payload`; on `supabase` only when its env is set
  * (otherwise pages render their empty states instead of failing).
  */
-export const hasPublicData = (): boolean => isDemoMode() || getSupabasePublicEnvOrNull() !== null;
+export const hasPublicData = (): boolean => getDataDriver() !== "supabase" || getSupabasePublicEnvOrNull() !== null;
 
 const CACHE_EPOCH_KEY = "__demoCacheEpoch";
 type CacheEpochGlobal = typeof globalThis & { [CACHE_EPOCH_KEY]?: string };
@@ -51,8 +63,9 @@ type CacheEpochGlobal = typeof globalThis & { [CACHE_EPOCH_KEY]?: string };
  */
 export const getCacheScope = (): string => {
   const driver = getDataDriver();
-  if (driver !== "demo") return driver;
+  // The SQLite demo file can be deleted and seeded again between processes, like the in-memory store.
+  if (!isDemo(driver, process.env)) return driver;
   const holder: CacheEpochGlobal = globalThis;
   holder[CACHE_EPOCH_KEY] ??= crypto.randomUUID();
-  return `demo:${holder[CACHE_EPOCH_KEY]}`;
+  return `${driver}:${holder[CACHE_EPOCH_KEY]}`;
 };

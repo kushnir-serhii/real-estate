@@ -1,16 +1,19 @@
 import "server-only";
 import { cache } from "react";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import { isAccountsEnabled } from "./accounts";
 import type { UserAuthDriver, UserSession } from "./user-auth-driver";
 
 export type { UserSession } from "./user-auth-driver";
 
 /** The auth driver for this deployment, loaded on demand so the other one never enters the request. */
-export const getUserAuthDriver = async (): Promise<UserAuthDriver> =>
-  isDemoMode()
-    ? (await import("./drivers/demo")).demoUserAuthDriver
-    : (await import("./drivers/supabase")).supabaseUserAuthDriver;
+export const getUserAuthDriver = (): Promise<UserAuthDriver> =>
+  loadByDriver<UserAuthDriver>({
+    demo: async () => (await import("./drivers/demo")).demoUserAuthDriver,
+    supabase: async () => (await import("./drivers/supabase")).supabaseUserAuthDriver,
+    // Only reached on SQLite: accounts are off on Postgres (`accounts.ts`).
+    payload: async () => (await import("./drivers/payload")).payloadUserAuthDriver,
+  });
 
 /**
  * The visitor of this request, one session check per request (React `cache`). Anonymous when accounts are off.

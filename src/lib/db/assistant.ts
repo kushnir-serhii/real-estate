@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { Database } from "@/lib/supabase/database.types";
 
 import type { AssistantDriver } from "./driver-types";
@@ -31,10 +31,12 @@ export type AiHistoryMessage = Pick<AiMessage, "id" | "role" | "content" | "data
 export type StoredProposalJson = NonNullable<Tables["ai_conversations"]["Update"]["proposal"]>;
 
 /** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
-const loadDriver = async (): Promise<AssistantDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/assistant")).demoAssistantDriver
-    : (await import("@/lib/db/supabase/assistant")).supabaseAssistantDriver;
+const loadDriver = (): Promise<AssistantDriver> =>
+  loadByDriver<AssistantDriver>({
+    demo: async () => (await import("@/lib/demo/db/assistant")).demoAssistantDriver,
+    supabase: async () => (await import("@/lib/db/supabase/assistant")).supabaseAssistantDriver,
+    payload: async () => (await import("@/lib/db/payload/assistant")).payloadAssistantDriver,
+  });
 
 export const createConversation = async (input: NewAiConversation): Promise<AiConversation> =>
   (await loadDriver()).createConversation(input);

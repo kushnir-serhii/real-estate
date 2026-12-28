@@ -1,4 +1,4 @@
-import { resolveDataDriverFromEnv } from "./data-driver";
+import { isDemoEnv } from "./data-driver";
 
 const LOCAL_SITE_URL = "http://localhost:3000";
 
@@ -23,12 +23,12 @@ export const getSiteUrl = (env: Record<string, string | undefined> = process.env
   if (parsed) return parsed.origin;
 
   const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  const vercel = vercelHost && resolveDataDriverFromEnv(env) === "demo" ? parse(`https://${vercelHost}`) : null;
+  const vercel = vercelHost && isDemoEnv(env) ? parse(`https://${vercelHost}`) : null;
   if (vercel) return vercel.origin;
 
   const isProductionBuild = env.NODE_ENV === "production" && env.NEXT_PHASE === "phase-production-build";
   if (isProductionBuild && env.SEO_ALLOW_LOCALHOST !== "1") {
-    if (resolveDataDriverFromEnv(env) === "demo") {
+    if (isDemoEnv(env)) {
       // The warning is printed once by the build guard (src/lib/build-guard.ts); this runs per build worker.
       return LOCAL_SITE_URL;
     }

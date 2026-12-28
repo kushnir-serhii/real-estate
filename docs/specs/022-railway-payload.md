@@ -61,11 +61,11 @@ Why (stack review, 2026-11-16):
   - [x] anonymous Local/REST access returns only published properties and posts; leads need an admin.
   - [x] a `customers` user can't open `/admin` and sees only their own saved properties.
 
-### [ ] 3. Facades on the Local API
+### [x] 3. Facades on the Local API
 - **Build:** a `payload` driver behind `src/lib/db/`; the existing driver contract tests run against it.
 - **Agent:** backend · **Model:** sonnet
 - **Accept:**
-  - [ ] driver contract tests pass for `payload`; public pages render the same (UI check).
+  - [x] driver contract tests pass for `payload`; public pages render the same (UI check).
 
 ### [ ] 4. Leads and Plektan sync on Payload
 - **Build:** lead pipeline and sync write through the Local API; cron endpoints protected by a secret, called by an external scheduler in development and by host cron in production.
@@ -115,6 +115,8 @@ Why (stack review, 2026-11-16):
 - Production: see 023; R2 bucket and keys, Cloudflare Access policy for admins.
 
 ## Open questions
+- Without R2 public URLs, `og:image` and photos are served under `/api/cms/*/file/`, which `robots.txt` disallows (`/api/`). Slice 7: allow `/api/cms/*/file/` for crawlers, and set `Cache-Control` on Payload's local file responses if production ever serves photos without R2.
+- Catalog sorting is done in code (Payload can't sort «nulls last»): fine for thousands of listings, revisit at hundreds of thousands.
 - Not enforced in the CMS yet (slices 3–5): the «source of truth» mode, `price_usd` / `price_per_m2` on edit, recomputing prices when rates change, atomic AI usage counting, the `post-schemas.ts` limits; the 7-day sold window (anonymous reads are published only, the facade adds the window with `overrideAccess`).
 - Staff and customers share Payload's `payload-token` cookie: signing in as one replaces the other in the same browser (024).
 - Email adapter for Payload (password reset for staff, later visitor mail): none is set yet, so Payload warns at start and reset mails go nowhere. **Decided (2026-12-28, revised):** no mail service for now. Visitors sign in with Google only (024); staff sign in with a password, and an admin sets a new one in the CMS when a realtor forgets it. Slice 5 hides «Забули пароль?» and turns Payload's forgot-password endpoint off (403), so no mail is ever attempted; the start-up warning about the missing email adapter is acceptable.
@@ -140,3 +142,4 @@ Why (stack review, 2026-11-16):
 | 2026-12-28 | — | approved, `ready` | answers recorded under «Open questions»: two user collections, Google sign-in moved to 024, demo on Payload + SQLite, Supabase removed completely, Neon project linked for development |
 | 2026-12-28 | 1 | done | Payload 3.97 at `/cms` (REST `/api/cms`, GraphQL off), SQLite demo (schema push on start, demo admin prefilled, one click) / Postgres + migrations when `DATABASE_URL` is set (initial migration applied to the Neon dev DB); `users` with roles `admin`/`realtor`; app moved under `src/app/(app)/` + `(payload)/` root layouts; OpenNext, wrangler and the R2 Worker binding removed already here (Payload can't run on Workers; CI builds and smokes `next start`); `"type": "module"`, `engines` Node ≥ 24.22, audit overrides `dompurify`, `@esbuild-kit/core-utils>esbuild`. First-load JS `/` +3.7 KB gz (Next error UI chunk of two root layouts) |
 | 2026-12-28 | 2 | done | collections `properties`, `property-photos` (WebP `w480/w960/w1600` on upload), `agents`, `leads`, `ai-conversations`, `ai-messages`, `ai-usage`, `posts`, `post-covers`, `pages`, `users`, `customers` (`access.admin` false, own `first-register` blocked), `favorites` (separate collection, unique pair, max 100), `settings` global; uuid ids; access mirrors RLS (private `raw`/`house`/`agent` staff-only); R2 via `@payloadcms/storage-s3` when `R2_*` is set, else local `.data/media`; seed loader (SQLite on start, `pnpm payload:seed` on Postgres, run on Neon dev); migration `20261228_132906_collections` (casts to uuid hand-fixed before first apply) |
+| 2026-12-28 | 3 | done | `DATA_DRIVER=payload` (third driver, default unchanged until slice 5) in `src/lib/db/payload/`: properties, posts, pages, agents, settings, assistant storage, favorites, visitors (demo stub Google on `customers`); not-yet-ported functions throw (lead writes, sync: slice 4; own admin: slice 5); revalidate hooks on CMS edits; contract suites on SQLite always and on Postgres with `PAYLOAD_CONTRACT_DB=postgres` (CI job `payload-database`, `postgres:18`); public HTML identical to `demo` except photo URLs (`/api/cms/.../file/`, plus `srcset`); UI check 62 passed on `payload`; accounts forced off on Postgres until 024; first-load JS unchanged |

@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { isDemoMode } from "@/lib/data-driver";
+import { getDataDriver } from "@/lib/data-driver";
 import { DEMO_ADMIN, DEMO_COOKIE_NAME, verifyDemoSession } from "@/lib/demo/session";
 import { getSupabasePublicEnvOrNull } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +16,14 @@ export type AdminSession =
 /** Who is calling: one `getClaims` + one `is_admin()` call per request (shared by layout and page). */
 export const getAdminSession = cache(async (): Promise<AdminSession> => {
   // Demo driver: the signed demo cookie, no Supabase call.
-  if (isDemoMode()) {
+  const driver = getDataDriver();
+  // The CMS driver has no data behind the own admin: its admin is Payload's, at /cms.
+  if (driver === "payload") {
+    // Read the cookies all the same: admin pages stay dynamic, as on the other drivers.
+    await cookies();
+    return { state: "unconfigured" };
+  }
+  if (driver === "demo") {
     const session = await verifyDemoSession((await cookies()).get(DEMO_COOKIE_NAME)?.value);
     return session ? { state: "admin", email: DEMO_ADMIN.email, userId: DEMO_ADMIN.userId } : { state: "anonymous" };
   }

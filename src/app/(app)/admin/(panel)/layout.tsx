@@ -1,18 +1,19 @@
 import { redirect } from "next/navigation";
 
 import { AdminForbidden } from "@/features/admin/admin-forbidden";
+import { AdminInCms } from "@/features/admin/admin-in-cms";
 import { AdminHeader } from "@/features/admin/admin-header";
 import { DemoBanner } from "@/features/admin/demo-banner";
 import { AdminUnconfigured } from "@/features/admin/admin-unconfigured";
 import { getAdminSession } from "@/lib/auth/admin-session";
-import { isDemoMode } from "@/lib/data-driver";
+import { getDataDriver, isDemoMode } from "@/lib/data-driver";
 
 const PanelLayout = async ({ children }: { children: React.ReactNode }) => {
   const session = await getAdminSession();
 
   switch (session.state) {
     case "unconfigured":
-      return <AdminUnconfigured />;
+      return getDataDriver() === "payload" ? <AdminInCms /> : <AdminUnconfigured />;
     case "anonymous":
       redirect("/admin/sign-in");
     case "forbidden":

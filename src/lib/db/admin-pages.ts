@@ -1,9 +1,10 @@
 import "server-only";
 import { DEFAULT_PAGES, PAGE_SLUGS } from "@/constants/pages";
 import type { PageContent, PageSlug } from "@/constants/pages";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { AdminPagesDriver } from "./driver-types";
 import type { Page } from "./pages";
+import { notImplementedOnPayload } from "./payload/not-implemented";
 
 /**
  * Static pages for the admin (service role: call only after `requireAdmin`). The slugs are fixed
@@ -31,10 +32,12 @@ const toContent = (row: Page): PageContent => ({
   is_draft: row.is_draft,
 });
 
-const loadDriver = async (): Promise<AdminPagesDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/admin-pages")).demoAdminPagesDriver
-    : (await import("@/lib/db/supabase/admin-pages")).supabaseAdminPagesDriver;
+const loadDriver = (): Promise<AdminPagesDriver> =>
+  loadByDriver<AdminPagesDriver>({
+    demo: async () => (await import("@/lib/demo/db/admin-pages")).demoAdminPagesDriver,
+    supabase: async () => (await import("@/lib/db/supabase/admin-pages")).supabaseAdminPagesDriver,
+    payload: () => notImplementedOnPayload("the admin pages (use /cms)", 5),
+  });
 
 /** The four pages in the fixed order, each from its row or the default. */
 export const listAdminPages = async (): Promise<AdminPageListItem[]> => {

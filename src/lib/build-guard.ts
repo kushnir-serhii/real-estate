@@ -6,7 +6,7 @@ import { getDatabaseUrl, hasPayloadSecret, PAYLOAD_SECRET_REQUIRED } from "../pa
 /**
  * Production-build guard. The `supabase` driver needs its public env at build time (`NEXT_PUBLIC_*` are inlined),
  * so a build without it fails with a clear message instead of shipping a site that can't reach its data.
- * The `demo` driver needs nothing. Payload on Postgres (`DATABASE_URL`) needs `PAYLOAD_SECRET`. Returns the driver the build runs on.
+ * The `demo` driver needs nothing, and so does `payload` on SQLite. Payload on Postgres (`DATABASE_URL`) needs `PAYLOAD_SECRET`. Returns the driver the build runs on.
  */
 export const assertBuildEnv = (env: Record<string, string | undefined> = process.env): DataDriver => {
   const driver = resolveDataDriverFromEnv(env);

@@ -1,9 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { Database } from "@/lib/supabase/database.types";
 import type { AdminLeadFilters } from "./admin-lead-filters";
 import type { AdminLeadsDriver } from "./driver-types";
+import { notImplementedOnPayload } from "./payload/not-implemented";
 
 export * from "./admin-lead-filters";
 
@@ -23,10 +24,12 @@ export type AdminLeadPage = {
   pageCount: number;
 };
 
-const loadDriver = async (): Promise<AdminLeadsDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/admin-leads")).demoAdminLeadsDriver
-    : (await import("@/lib/db/supabase/admin-leads")).supabaseAdminLeadsDriver;
+const loadDriver = (): Promise<AdminLeadsDriver> =>
+  loadByDriver<AdminLeadsDriver>({
+    demo: async () => (await import("@/lib/demo/db/admin-leads")).demoAdminLeadsDriver,
+    supabase: async () => (await import("@/lib/db/supabase/admin-leads")).supabaseAdminLeadsDriver,
+    payload: () => notImplementedOnPayload("the admin lead list (use /cms)", 5),
+  });
 
 /**
  * Leads for the admin list, newest first. Runs with the signed-in user's session: RLS lets only

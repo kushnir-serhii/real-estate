@@ -21,6 +21,7 @@ import { getDatabaseAdapter } from "./payload/database";
 import { getDatabaseUrl, getPayloadSecret } from "./payload/env";
 import { Settings } from "./payload/globals/settings";
 import { DEMO_ADMIN_PASSWORD, initDemoDatabase } from "./payload/init-demo";
+import { withRevalidation } from "./payload/hooks/revalidate";
 import { getStoragePlugin } from "./payload/storage";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,7 +46,7 @@ export default buildConfig({
     Users,
     Customers,
     Favorites,
-  ],
+  ].map(withRevalidation),
   globals: [Settings],
   plugins: [getStoragePlugin()],
   // `/admin` is still the own admin, and `/api/*` its routes and the site's: Payload keeps to its own prefixes.

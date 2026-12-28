@@ -21,6 +21,7 @@ export default defineConfig({
     reuseExistingServer: true,
     timeout: 120_000,
     // demo driver: no Supabase, no keys, no network; the check must pass offline
-    env: { DATA_DRIVER: 'demo', SEO_ALLOW_LOCALHOST: '1' },
+    // `DATA_DRIVER=payload pnpm ui-check` runs it on the CMS (SQLite unless `DATABASE_URL` is set).
+    env: { DATA_DRIVER: process.env.DATA_DRIVER ?? 'demo', SEO_ALLOW_LOCALHOST: '1' },
   },
 })

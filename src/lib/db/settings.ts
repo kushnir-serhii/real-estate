@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { z } from "zod";
-import { getCacheScope, isDemoMode } from "@/lib/data-driver";
+import { getCacheScope, loadByDriver } from "@/lib/data-driver";
 import type { Database } from "@/lib/supabase/database.types";
 import { CACHE_TAGS } from "./cache-tags";
 import type { SettingsDriver } from "./driver-types";
@@ -19,10 +19,12 @@ export type Settings = Omit<SettingsRow, "exchange_rates" | "id"> & { exchange_r
 /** Rates used when the data can't be read, so public pages still render (matches the DB default). */
 export const DEFAULT_EXCHANGE_RATES: ExchangeRates = { UAH: 41.5, EUR: 0.92 };
 
-const loadDriver = async (): Promise<SettingsDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/settings")).demoSettingsDriver
-    : (await import("@/lib/db/supabase/settings")).supabaseSettingsDriver;
+const loadDriver = (): Promise<SettingsDriver> =>
+  loadByDriver<SettingsDriver>({
+    demo: async () => (await import("@/lib/demo/db/settings")).demoSettingsDriver,
+    supabase: async () => (await import("@/lib/db/supabase/settings")).supabaseSettingsDriver,
+    payload: async () => (await import("@/lib/db/payload/settings")).payloadSettingsDriver,
+  });
 
 /** The single settings row (service role on Supabase; not cached: sync and admin read it fresh). */
 export const getSettings = async (): Promise<Settings> => (await loadDriver()).fetchSettings();

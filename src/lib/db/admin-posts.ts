@@ -1,11 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { BLOG_RELATED_MAX } from "@/constants/blog";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { AdminPostsDriver } from "./driver-types";
 import { postCoverSchema, postInputSchema } from "./post-schemas";
 import type { PostInput, PostInputRaw } from "./post-schemas";
 import type { AdminPost, AdminPostFilters, AdminPostPage } from "./post-query";
+import { notImplementedOnPayload } from "./payload/not-implemented";
 
 export * from "./post-query";
 
@@ -36,10 +37,12 @@ export type SetPostCoverResult =
   | { ok: true; slug: string; previous_key: string | null }
   | { ok: false; reason: "not_found" | "invalid" };
 
-const loadDriver = async (): Promise<AdminPostsDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/admin-posts")).demoAdminPostsDriver
-    : (await import("@/lib/db/supabase/admin-posts")).supabaseAdminPostsDriver;
+const loadDriver = (): Promise<AdminPostsDriver> =>
+  loadByDriver<AdminPostsDriver>({
+    demo: async () => (await import("@/lib/demo/db/admin-posts")).demoAdminPostsDriver,
+    supabase: async () => (await import("@/lib/db/supabase/admin-posts")).supabaseAdminPostsDriver,
+    payload: () => notImplementedOnPayload("the admin blog (use /cms)", 5),
+  });
 
 const idSchema = z.uuid();
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import type { UserFavoritesDriver } from "./driver-types";
 
 export { USER_FAVORITES_MAX } from "./user-favorites-values";
@@ -10,10 +10,12 @@ export { USER_FAVORITES_MAX } from "./user-favorites-values";
  * RLS is the last line. Ids come back newest first. `null` (demo driver only) means «this process has no record
  * of the visitor's list»: answer the client with `ids: null` so it sends its own list back (merge).
  */
-const loadDriver = async (): Promise<UserFavoritesDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/user-favorites")).demoUserFavoritesDriver
-    : (await import("@/lib/db/supabase/user-favorites")).supabaseUserFavoritesDriver;
+const loadDriver = (): Promise<UserFavoritesDriver> =>
+  loadByDriver<UserFavoritesDriver>({
+    demo: async () => (await import("@/lib/demo/db/user-favorites")).demoUserFavoritesDriver,
+    supabase: async () => (await import("@/lib/db/supabase/user-favorites")).supabaseUserFavoritesDriver,
+    payload: async () => (await import("@/lib/db/payload/user-favorites")).payloadUserFavoritesDriver,
+  });
 
 export const listUserFavorites = async (userId: string): Promise<string[] | null> =>
   (await loadDriver()).fetchUserFavorites(userId);

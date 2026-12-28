@@ -129,7 +129,7 @@ flowchart LR
 | `admin` | — | An agency admin who manages properties, photos, leads, pages, posts and settings. | `src/app/admin` |
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
 | `consts` | mock | The demo agency's name, contacts, texts and navigation, kept as constants until a real agency's data replaces them. | `src/constants/*` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/*`, `supabase/migrations/` |
 | `auth` | real | Supabase Auth with email and password; an admin is a user listed in the admins table. | `src/lib/supabase/{server,admin}.ts` |
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/store.ts`, `src/lib/demo/seed/*`, `src/lib/demo/db/*` |
@@ -230,7 +230,7 @@ flowchart LR
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `adminsession` | seam | Answers who is calling the admin: a Supabase Auth user checked against admins, or the signed demo cookie. | `src/lib/auth/admin-session.ts` |
 | `photourl` | seam | Turns a stored photo key into a URL: R2, an in-memory demo upload, or a local placeholder file. | `src/lib/photos/photo-url.ts`, `NEXT_PUBLIC_R2_PUBLIC_URL` |
 | `clients` | seam | One small client per external service; each picks the live API or its fixture from env on every call. | `src/lib/{plektan,telegram,llm,turnstile,geocode}/` |
@@ -265,7 +265,7 @@ classDiagram
         route handlers
     }
     class DataDriver["data-driver.ts [seam]"]:::seam {
-        +getDataDriver() demo or supabase
+        +getDataDriver() demo, supabase or payload
         +isDemoMode() boolean
         +getCacheScope() string
     }
@@ -285,6 +285,10 @@ classDiagram
     class DemoDriver["Demo driver [mock]"]:::mock {
         src/lib/demo/db
     }
+    class PayloadDriver["Payload driver [real]"]:::real {
+        src/lib/db/payload
+    }
+    class PayloadDb["Payload database [real]"]:::real
     class DemoStore["Demo store and seed [mock]"]:::mock {
         +getDemoStore() DemoData
         +resetDemoStore() DemoData
@@ -326,6 +330,9 @@ classDiagram
     DemoDriver ..|> Contract
     Facade ..> SupabaseDriver : loads when supabase
     Facade ..> DemoDriver : loads when demo
+    PayloadDriver ..|> Contract
+    Facade ..> PayloadDriver : loads when payload
+    PayloadDriver --> PayloadDb : Local API
     SupabaseDriver --> PublicClient : public reads
     SupabaseDriver --> ServerClient : admin reads
     SupabaseDriver --> AdminClient : writes
@@ -345,7 +352,7 @@ classDiagram
     PhotoUrl --> R2 : base URL set
     PhotoUrl --> DemoPhotos : demo-uploads keys
 
-    note for Facade "Callers never see a driver. A test keeps both drivers on one contract."
+    note for Facade "Callers never see a driver. A test keeps the drivers on one contract."
     note for DemoDriver "SupabaseDriver and DemoDriver never import each other."
 
     classDef real fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
@@ -359,10 +366,12 @@ classDiagram
 | --- | --- | --- | --- |
 | `Callers` | — | Pages, layouts, server actions and route handlers; they import the facade and never a driver. | `src/app`, `src/features` |
 | `DataDriver` | seam | Reads DATA_DRIVER and says whether the app runs on Supabase or on the demo store; empty means Supabase if its env is set. | `src/lib/data-driver.ts`, `DATA_DRIVER` |
-| `Facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `Facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/*`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `Contract` | seam | The TypeScript interfaces that both drivers implement, so the two worlds return the same shapes. | `src/lib/db/driver-types.ts`, `src/lib/db/driver-contract.test.ts` |
 | `SupabaseDriver` | real | The driver that runs the queries on Supabase Postgres; row-level security decides what each caller sees. | `src/lib/db/supabase/*`, `DATA_DRIVER=supabase` |
 | `DemoDriver` | mock | One demo driver per data domain: it reads and writes the in-memory store and applies the RLS rules in code. | `src/lib/demo/db/*`, `DATA_DRIVER=demo` |
+| `PayloadDriver` | real | Reads through the Payload Local API: public rows under the collection access rules; lead writes are not on it yet. | `src/lib/db/payload/*`, `DATA_DRIVER=payload` |
+| `PayloadDb` | real | The CMS database: Postgres when DATABASE_URL is set, else a local SQLite file seeded with the demo data. | `src/payload.config.ts`, `src/payload/`, `DATABASE_URL` |
 | `DemoStore` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/store.ts`, `src/lib/demo/seed/*`, `src/lib/demo/db/*` |
 | `DemoSeed` | mock | Builds the typed demo rows (listings, agents, pages, posts and leads) that match the database types; also rendered to supabase seed.sql. | `src/lib/demo/seed/index.ts`, `pnpm seed:sql` |
 | `PublicClient` | real | A cookie-less Supabase client with the anon key for public reads, so pages can be cached; RLS limits it to public rows. | `src/lib/supabase/public.ts` |
@@ -642,7 +651,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `visitor` | — | A person browsing the catalog, using the favourites, the lead forms and the AI assistant. | `src/app/(site)` |
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app`, `next.config.ts` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/properties.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/properties.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `cache` | seam | The Next.js data cache around every public read; its key includes the driver, and admin writes expire it by tag. | `unstable_cache` in `src/lib/db/*`, `src/lib/db/cache-tags.ts` |
 | `sbdriver` | real | The driver that runs the queries on Supabase Postgres; row-level security decides what each caller sees. | `src/lib/db/supabase/properties.ts`, `DATA_DRIVER=supabase` |
 | `publicclient` | real | A cookie-less Supabase client with the anon key for public reads, so pages can be cached; RLS limits it to public rows. | `src/lib/supabase/public.ts` |
@@ -920,7 +929,7 @@ sequenceDiagram
 | `visitor` | — | A person browsing the catalog, using the favourites, the lead forms and the AI assistant. | `src/app/(site)` |
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/features/leads/submit-lead.ts`, `src/features/assistant/submit-assistant-lead.ts` |
 | `turnstile` | real | Cloudflare Turnstile checks that a lead form was filled in by a person. | `src/lib/turnstile/verify.ts`, `TURNSTILE_SECRET_KEY` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/leads.ts`, `supabase/migrations/` |
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/db/leads.ts`, `src/lib/demo/store.ts` |
 | `deliver` | seam | Sends a saved lead to Plektan and Telegram, each channel on its own, and writes the result back on the lead. | `src/features/leads/deliver-lead.ts` |
@@ -984,7 +993,7 @@ sequenceDiagram
 | `cron` | real | A scheduled GitHub Actions workflow that runs the Plektan sync and calls the lead retry and cleanup routes. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/cron/leads/route.ts`, `src/lib/cron/check-cron-secret.ts` |
 | `retry` | seam | One cron run: requeues skipped channels that are on, delivers due leads, then sends one alert per lead Plektan or Telegram never took. | `src/features/leads/retry-leads.ts`, `src/features/leads/retry-schedule.ts` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/leads.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `deliver` | seam | Sends a saved lead to Plektan and Telegram, each channel on its own, and writes the result back on the lead. | `src/features/leads/deliver-lead.ts` |
 | `telegram` | real | The Telegram bot that sends each new lead to the managers' chat. | `src/lib/telegram/client.ts`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_MANAGER_CHAT_ID` |
 | `telegramfx` | mock | A fixture that logs the message instead of sending it, or fails on purpose to test the retry. | `src/lib/telegram/client.ts`, `TELEGRAM_FIXTURE` |
@@ -1107,7 +1116,7 @@ sequenceDiagram
 | `app` | seam | The one Next.js app on a Node server that serves the site, the admin and the API, and picks each backend by env. | `src/app/api/assistant/route.ts`, `src/features/assistant/actions.ts` |
 | `turn` | seam | Runs one visitor message: loads the chat, calls the model for up to three tool rounds, streams the reply and saves it with the spend. | `src/features/assistant/run-assistant-turn.ts` |
 | `limits` | seam | Checks message length, the visitor's request rate, the chat size and the monthly spend cap before any model call. | `src/features/assistant/assistant-limits.ts`, `ASSISTANT_RATE_LIMIT`, `LLM_MONTHLY_BUDGET_USD` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/assistant.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/assistant.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `turnstile` | real | Cloudflare Turnstile checks that a lead form was filled in by a person. | `src/lib/turnstile/verify.ts`, `TURNSTILE_SECRET_KEY` |
 | `llm` | seam | One streaming interface for the model: the OpenAI API with a key, the scripted assistant without one, chosen on every call. | `src/lib/llm/index.ts`, `LLM_API_KEY`, `LLM_MODEL` |
 | `llmapi` | real | The OpenAI chat API that powers the property assistant. | `src/lib/llm/client.ts`, `LLM_API_KEY`, `LLM_MODEL` |
@@ -1221,7 +1230,7 @@ sequenceDiagram
 | `adminsession` | seam | Answers who is calling the admin: a Supabase Auth user checked against admins, or the signed demo cookie. | `src/lib/auth/admin-session.ts` |
 | `auth` | real | Supabase Auth with email and password; an admin is a user listed in the admins table. | `src/lib/supabase/{server,admin}.ts` |
 | `session` | mock | A signed httpOnly cookie behind the one-click demo sign-in, with no account or network call. | `src/lib/demo/session.ts`, `DEMO_SESSION_SECRET` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/admin-property-photos.ts`, `src/lib/db/property-permissions.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/admin-property-photos.ts`, `src/lib/db/property-permissions.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/admin-property-photos.ts`, `supabase/migrations/` |
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/db/admin-property-photos.ts`, `src/lib/demo/store.ts` |
 | `r2` | real | Cloudflare R2 holds property, agent and post photos in two or three sizes; the server writes them through the S3 API. | `src/lib/r2/client.ts`, `R2_*` |
@@ -1316,6 +1325,6 @@ sequenceDiagram
 | `google` | real | Google's account picker and consent screen, where the visitor approves sharing the name and email with the site. | `docs/setup.md` |
 | `stub` | mock | A stand-in for Google on the demo driver: a page with Continue and Cancel that sends a demo code back to the callback. | `src/app/demo/google/page.tsx` |
 | `visitorsession` | mock | A signed httpOnly cookie with the demo visitor's id and name, and a session version that sign out everywhere bumps. | `src/lib/demo/visitor-session.ts`, `src/lib/auth/drivers/demo.ts`, `DEMO_SESSION_SECRET` |
-| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase or the demo driver. | `src/lib/db/user-favorites.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
+| `facade` | seam | The only data entry point for pages and actions: it adds caching and picks the Supabase, demo or Payload driver. | `src/lib/db/user-favorites.ts`, `DATA_DRIVER` in `src/lib/data-driver.ts` |
 | `pg` | real | Supabase Postgres with row-level security: the production store of properties, photos, leads, pages, posts and AI chats. | `src/lib/db/supabase/user-favorites.ts`, `supabase/migrations/20261217120000_favorites.sql` |
 | `store` | mock | The in-memory store that holds the typed seed for each process, with the same read and write rules that RLS applies in Postgres. | `src/lib/demo/db/user-favorites.ts`, `src/lib/demo/visitors.ts` |

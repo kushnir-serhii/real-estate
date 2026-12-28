@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDemoStore, resetDemoStore } from "@/lib/demo/store";
 import { demoAgentsDriver } from "@/lib/demo/db/agents";
 import { demoPagesDriver } from "@/lib/demo/db/pages";
@@ -8,14 +8,16 @@ import { demoSettingsDriver } from "@/lib/demo/db/settings";
 import { buildDemoSeed } from "@/lib/demo/seed";
 import type { Database } from "@/lib/supabase/database.types";
 import type { AgentsDriver, PagesDriver, PostsDriver, PropertiesDriver, SettingsDriver } from "./driver-types";
+import { openContractDatabase, PAYLOAD_SUITE } from "./payload-test-database";
 import { BLOG_PAGE_SIZE, BLOG_RELATED_MAX } from "@/constants/blog";
 import { buildPriceHistogram } from "./property-histogram";
 import { PAGE_SIZE, propertyFiltersSchema } from "./property-query";
 import type { PropertyFiltersInput } from "./property-query";
 
 /**
- * Contract tests for the public reads: the same cases run against the demo driver (always) and the Supabase
- * driver (only when a local database with supabase/seed.sql is reachable; skipped otherwise).
+ * Contract tests for the public reads: the same cases run against the demo driver (always), the `payload` driver
+ * (always; throwaway SQLite, or Postgres in CI) and the Supabase driver (only when a local database with
+ * supabase/seed.sql is reachable; skipped otherwise).
  * The oracle is the demo seed itself, filtered here with plain predicates.
  */
 
@@ -61,7 +63,7 @@ const runContract = (name: string, getDrivers: () => Drivers | Promise<Drivers>,
     let d: Drivers;
     beforeAll(async () => {
       d = await getDrivers();
-    });
+    }, 180_000);
 
     describe("published only", () => {
       it("lists exactly the published properties and never exposes private columns", async () => {
@@ -548,6 +550,26 @@ describe("demo store (RLS mirror)", () => {
     expect(getDemoStore().properties.length).toBe(seedRows.length);
   });
 });
+
+let closePayload: (() => Promise<void>) | undefined;
+afterAll(async () => {
+  await closePayload?.();
+}, 30_000);
+
+runContract(
+  PAYLOAD_SUITE,
+  async () => {
+    closePayload = (await openContractDatabase()).close;
+    return {
+      properties: (await import("./payload/properties")).payloadPropertiesDriver,
+      pages: (await import("./payload/pages")).payloadPagesDriver,
+      agents: (await import("./payload/agents")).payloadAgentsDriver,
+      settings: (await import("./payload/settings")).payloadSettingsDriver,
+      posts: (await import("./payload/posts")).payloadPostsDriver,
+    };
+  },
+  false,
+);
 
 // Supabase run: needs the local stack with supabase/seed.sql loaded. Probed with a short timeout; skipped when absent.
 const probeSupabase = async (): Promise<boolean> => {

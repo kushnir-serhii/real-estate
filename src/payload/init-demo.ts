@@ -2,7 +2,9 @@ import type { SQLiteAdapter } from "@payloadcms/db-sqlite";
 import type { Payload } from "payload";
 
 import { DEMO_ADMIN } from "../lib/demo/session";
+import { withInitLock } from "./init-lock";
 import { seedDemoData } from "./seed";
+import { getDataDir } from "./storage";
 
 /** Public on purpose: see `seedDemoAdmin`. */
 export const DEMO_ADMIN_PASSWORD = "demo-admin";
@@ -47,8 +49,9 @@ const seedDemoAdmin = async (payload: Payload): Promise<void> => {
 };
 
 /** `onInit` of the SQLite demo. Never runs on Postgres. */
-export const initDemoDatabase = async (payload: Payload): Promise<void> => {
-  if (process.env.NODE_ENV === "production") await pushSqliteSchema(payload);
-  await seedDemoAdmin(payload);
-  await seedDemoData(payload);
-};
+export const initDemoDatabase = async (payload: Payload): Promise<void> =>
+  withInitLock(getDataDir(), async () => {
+    if (process.env.NODE_ENV === "production") await pushSqliteSchema(payload);
+    await seedDemoAdmin(payload);
+    await seedDemoData(payload);
+  });

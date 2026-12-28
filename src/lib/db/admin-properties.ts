@@ -5,7 +5,7 @@ import {
   type PropertySeoValues,
   type PublishRequirement,
 } from "@/features/admin/properties/property-form-schema";
-import { isDemoMode } from "@/lib/data-driver";
+import { loadByDriver } from "@/lib/data-driver";
 import { geocode, isGeocodeError } from "@/lib/geocode";
 import type { Database } from "@/lib/supabase/database.types";
 import { createSlug } from "@/lib/sync/slugify";
@@ -14,6 +14,7 @@ import type { AdminPropertiesDriver } from "./driver-types";
 import { derivePrice, nextSlug, planGeocode, type AddressState, type DerivedPrice } from "./property-derive";
 import type { PropertiesMode } from "./property-permissions";
 import { getSettings, type ExchangeRates } from "./settings";
+import { notImplementedOnPayload } from "./payload/not-implemented";
 
 export * from "./admin-property-filters";
 
@@ -21,10 +22,12 @@ type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["property_photos"]["Row"];
 
 /** The driver is picked per call (env is read lazily) and loaded on demand, so the other one never enters the request. */
-const loadDriver = async (): Promise<AdminPropertiesDriver> =>
-  isDemoMode()
-    ? (await import("@/lib/demo/db/admin-properties")).demoAdminPropertiesDriver
-    : (await import("@/lib/db/supabase/admin-properties")).supabaseAdminPropertiesDriver;
+const loadDriver = (): Promise<AdminPropertiesDriver> =>
+  loadByDriver<AdminPropertiesDriver>({
+    demo: async () => (await import("@/lib/demo/db/admin-properties")).demoAdminPropertiesDriver,
+    supabase: async () => (await import("@/lib/db/supabase/admin-properties")).supabaseAdminPropertiesDriver,
+    payload: () => notImplementedOnPayload("the admin properties (use /cms)", 5),
+  });
 
 export type AdminPropertyCover = Pick<PhotoRow, "r2_key" | "sizes" | "width" | "height">;
 

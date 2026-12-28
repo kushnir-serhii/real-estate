@@ -137,7 +137,11 @@ describe("access", () => {
   });
 
   it("hides photos of unpublished properties and private fields from the public", async () => {
-    const visible = new Set(published.map((property) => property.id));
+    // Published, plus the «sold» window (hidden less than 7 days ago).
+    const sold = seed.properties.filter(
+      (property) => property.status === "hidden" && property.hidden_at !== null && Date.now() - Date.parse(property.hidden_at) < 7 * 24 * 60 * 60 * 1000,
+    );
+    const visible = new Set([...published, ...sold].map((property) => property.id));
     const photos = await payload.find({ collection: "property-photos", ...as(null), pagination: false });
     expect(photos.totalDocs).toBe(seed.property_photos.filter((photo) => visible.has(photo.property_id)).length);
     expect(photos.docs[0].source_url).toBeUndefined();

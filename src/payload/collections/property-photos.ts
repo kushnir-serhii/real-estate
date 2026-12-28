@@ -1,7 +1,20 @@
-import type { CollectionConfig } from "payload";
+import type { Access, CollectionConfig, Where } from "payload";
 
-import { staffField, staffOnly, staffOr } from "../access";
+import { SOLD_PAGE_MS } from "../../lib/db/property-query";
+import { isStaffUser, staffField, staffOnly } from "../access";
 import { imageUpload, requireFile } from "./image-upload";
+
+/** Photos of published properties and, for the «sold» page, of ones hidden less than 7 days ago (as RLS had it). */
+const staffOrVisible: Access = ({ req }) => {
+  if (isStaffUser(req.user)) return true;
+  const sold: Where = {
+    and: [
+      { "property.status": { equals: "hidden" } },
+      { "property.hidden_at": { greater_than: new Date(Date.now() - SOLD_PAGE_MS).toISOString() } },
+    ],
+  };
+  return { or: [{ "property.status": { equals: "published" } }, sold] };
+};
 
 /** Photo files. The order is on the property (`properties.photos`); `property` here follows it. */
 export const PropertyPhotos: CollectionConfig = {
@@ -10,7 +23,7 @@ export const PropertyPhotos: CollectionConfig = {
   admin: { group: "Нерухомість", defaultColumns: ["filename", "property", "alt"] },
   access: {
     create: staffOnly,
-    read: staffOr({ "property.status": { equals: "published" } }),
+    read: staffOrVisible,
     update: staffOnly,
     delete: staffOnly,
   },
