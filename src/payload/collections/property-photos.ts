@@ -4,6 +4,7 @@ import { SOLD_PAGE_MS } from "../../lib/db/property-query";
 import { isStaffUser, staffField } from "../access";
 import { staffInAdminMode } from "../source-mode";
 import { imageUpload, nameUploadByToken, requireFile } from "./image-upload";
+import { deleteGuards } from "./storage-guards";
 
 /** Photos of published properties and, for the «sold» page, of ones hidden less than 7 days ago. */
 const staffOrVisible: Access = ({ req }) => {
@@ -21,7 +22,7 @@ const staffOrVisible: Access = ({ req }) => {
 export const PropertyPhotos: CollectionConfig = {
   slug: "property-photos",
   labels: { singular: "Фото об’єкта", plural: "Фото об’єктів" },
-  admin: { group: "Нерухомість", defaultColumns: ["filename", "property", "alt"] },
+  admin: { group: "Нерухомість", defaultColumns: ["filename", "property", "alt"], components: deleteGuards("media") },
   access: {
     create: staffInAdminMode,
     read: staffOrVisible,

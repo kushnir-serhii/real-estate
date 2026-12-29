@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowRight, ImageOff, Star, Trash2 } from "lucide-react";
 import type { UploadFieldClientProps } from "payload";
 import { useEffect, useRef, useState } from "react";
 
+import { useSharedStorageConfirm } from "@/features/cms/shared-storage/shared-storage-confirm";
+import { removalNeedsWarning, warnings } from "@/features/cms/shared-storage/storage-warning";
 import { movePhoto } from "./photo-order-moves";
 
 /** What a tile needs from a `property-photos` row. */
@@ -51,8 +53,11 @@ const fetchPhotos = async (ids: string[]): Promise<PhotoDoc[]> => {
  * upload controls below add new photos; its plain list is hidden (`admin.css`). Saving the property stores the order.
  */
 export const PhotoOrder = ({ path, readOnly }: UploadFieldClientProps) => {
-  const { value, setValue } = useField<unknown[] | null>({ potentiallyStalePath: path });
+  const { value, initialValue, setValue } = useField<unknown[] | null>({ potentiallyStalePath: path });
   const ids = (Array.isArray(value) ? value : []).map(idOf).filter((id): id is string => id !== null);
+  // The photos the property had when it was opened or last saved: only these are deleted on save.
+  const savedIds = (Array.isArray(initialValue) ? initialValue : []).map(idOf).filter((id): id is string => id !== null);
+  const { enabled: askBeforeDelete, confirm } = useSharedStorageConfirm();
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const [loadError, setLoadError] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -108,7 +113,9 @@ export const PhotoOrder = ({ path, readOnly }: UploadFieldClientProps) => {
     );
   };
 
-  const remove = (index: number) => {
+  const remove = async (index: number) => {
+    // `APP_ENV=development`: the bucket is shared with the stable site and the previews (spec 022).
+    if (askBeforeDelete && removalNeedsWarning(savedIds, ids[index]) && !(await confirm(warnings.photoRemoved()))) return;
     const next = ids.filter((_, i) => i !== index);
     focusAfterMove.current = next[index] ? { id: next[index], button: "remove" } : next[index - 1] ? { id: next[index - 1], button: "remove" } : null;
     setValue(next);
@@ -232,7 +239,7 @@ export const PhotoOrder = ({ path, readOnly }: UploadFieldClientProps) => {
                     data-action="remove"
                     aria-label={`${label}: прибрати з об’єкта`}
                     title="Прибрати"
-                    onClick={() => remove(index)}
+                    onClick={() => void remove(index)}
                   >
                     <Trash2 size={18} aria-hidden="true" />
                   </button>

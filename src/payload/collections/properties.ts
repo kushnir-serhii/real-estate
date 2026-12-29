@@ -8,6 +8,7 @@ import { selectOptions, sourceField, wholeNumber } from "../fields";
 import { deletePropertyChildren, linkPropertyPhotos, setHiddenAt } from "../hooks/property-hooks";
 import { applyStaffPropertyRules } from "../hooks/staff-property";
 import { deleteDraft, publishField, staffFieldInAdminMode, staffInAdminMode } from "../source-mode";
+import { deleteGuards } from "./storage-guards";
 
 const DEAL_LABELS: Record<(typeof DEALS)[number], string> = {
   sell: "Продаж",
@@ -73,7 +74,10 @@ export const Properties: CollectionConfig = {
     useAsTitle: "title",
     defaultColumns: ["title", "deal", "property_type", "status"],
     // In Plektan mode there is no «Створити»: the banner says why.
-    components: { beforeListTable: ["/features/cms/properties/properties-mode-banner#PropertiesModeBanner"] },
+    components: {
+      beforeListTable: ["/features/cms/properties/properties-mode-banner#PropertiesModeBanner", ...deleteGuards("property").beforeListTable],
+      edit: deleteGuards("property").edit,
+    },
   },
   access: {
     create: staffInAdminMode,

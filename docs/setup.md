@@ -77,6 +77,7 @@ Vercel → Settings → Environment Variables. «Production» = deployments of `
 | `ORIGIN_SECRET`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `NEXT_PUBLIC_IMAGE_LOADER` | production behind Cloudflare only | leave empty on Vercel (no proxy in front: with `ORIGIN_SECRET` every request would get 403) | — |
 | `NEXT_PUBLIC_ACCOUNTS` | leave empty | no (forced off on Postgres until spec 024) | — |
 | `DEMO_SESSION_SECRET` | `openssl rand -hex 32` | SQLite demo only | Production, Preview |
+| `APP_ENV` | `development` | yes in the Vercel development project: the admin then warns before any step that deletes photo files, since the stable site and every preview share one bucket. **Never set on HostPro** | Production, Preview |
 
 Never set on a deployment: `SEO_ALLOW_LOCALHOST`, `PLEKTAN_LEADS_FIXTURE`, `TELEGRAM_FIXTURE`, `PLEKTAN_FIXTURE_SET`. `PAYLOAD_DATA_DIR` isn't needed (the app uses `/tmp` on Vercel by itself).
 
@@ -88,7 +89,7 @@ Never set on a deployment: `SEO_ALLOW_LOCALHOST`, `PLEKTAN_LEADS_FIXTURE`, `TELE
 ### 5. Limits of this stage
 - **Photos need R2.** The disk of a Vercel function is temporary: with Postgres and no `R2_*`, uploads vanish.
 - **Uploads over 4.5 MB fail** on Vercel (its limit for a request body), so most original phone photos must be made smaller first. The production server has the CMS limit only (30 MB).
-- Previews and the stable site share one bucket if given the same `R2_*`: deleting a photo in a preview removes the file for both.
+- Previews and the stable site share one bucket if given the same `R2_*`: deleting a photo in a preview removes the file for both. With `APP_ENV=development` the admin shows a warning and deletes only after «Видалити»: removing a photo from a property or a cover from a post, replacing the file of a photo, deleting photos (one or in bulk) and deleting a property or a post that has photos.
 - DNS in Cloudflare stays **DNS only** (grey cloud) in front of Vercel. WAF and Access come with the production server.
 
 ## Cloudflare (Free)
