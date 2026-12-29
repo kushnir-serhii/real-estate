@@ -1,6 +1,6 @@
 # UML diagrams
 
-Diagrams of how the **Diplomat Hall** real estate project is built around Payload, Postgres and Plektan, and where the mock data lives. They are written in [Mermaid](https://mermaid.js.org/) (GitHub and the VS Code Markdown preview render it) and describe the code **as of spec 022**. Product context: [product.md](product.md).
+Diagrams of how the **Diplomat Hall** real estate project is built around Payload, Postgres and Plektan, and where the mock data lives. They are written in [Mermaid](https://mermaid.js.org/) (GitHub and the VS Code Markdown preview render it) and describe the code **as of spec 025**. Product context: [product.md](product.md).
 
 This file is the single source. `docs/diagrams.html` is generated from it: a self-contained viewer (no network, opens by double-click) where hovering or focusing any block shows a small tooltip with its marker and a short description. Elsewhere, for example on GitHub, the same text is in the «Blocks» table under each diagram.
 
@@ -127,10 +127,10 @@ flowchart LR
 | `edge` | real | Cloudflare in front of the production server: DNS, TLS, WAF and Access for the admin. | `src/proxy.ts`, `ORIGIN_SECRET`, `CF_ACCESS_AUD`, spec 023 |
 | `cron` | real | The scheduler that calls the cron routes: GitHub Actions in development, the server's cron in production. | `.github/workflows/sync.yml`, `CRON_SECRET`, `src/app/api/cron/*` |
 | `app` | seam | The one Next.js app on a Node server with Payload inside: it serves the site, the admin and the API. | `src/app`, `next.config.ts` |
-| `consts` | mock | The demo agency's name, contacts, texts and navigation, kept as constants until a real agency's data replaces them. | `src/constants/*` |
+| `consts` | mock | The demo agency's name, contacts, texts, navigation and city places, constants until a real agency's data replaces them. | `src/constants/*` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and loads the Payload driver on demand. | `src/lib/db/*` |
 | `payload` | seam | Payload CMS inside the app: collections, access rules, hooks and the admin, on Postgres or SQLite by env. | `src/payload.config.ts`, `src/payload/`, `DATABASE_URL` |
-| `photourl` | seam | Turns a stored photo key into a URL: R2, a file served by the CMS, or a placeholder. | `src/lib/photos/photo-url.ts`, `src/lib/db/payload/media-key.ts` |
+| `photourl` | seam | Turns a stored photo key into a URL: R2, a file served by the CMS, or a placeholder. | `src/lib/photos/photo-url.ts`, `src/lib/photos/cloudflare-image.ts`, `src/lib/db/payload/media-key.ts`, `NEXT_PUBLIC_IMAGE_LOADER` |
 | `clients` | seam | One small client per external service; each picks the live API or its fixture from env on every call. | `src/lib/{plektan,telegram,llm,turnstile,geocode}/` |
 | `pg` | real | Postgres behind DATABASE_URL: Neon in development, the HostPro server in production. | `src/payload/database.ts`, `src/migrations/`, `DATABASE_URL` |
 | `sqlite` | mock | A local SQLite file with the demo data, used when DATABASE_URL is empty. | `.data/cms-demo.db`, `PAYLOAD_DATA_DIR` |
@@ -220,9 +220,9 @@ flowchart LR
 | `app` | seam | The one Next.js app on a Node server with Payload inside: it serves the site, the admin and the API. | `src/app`, `next.config.ts` |
 | `facade` | seam | The only data entry point for pages and actions: it adds caching and loads the Payload driver on demand. | `src/lib/db/*` |
 | `payload` | seam | Payload CMS inside the app: collections, access rules, hooks and the admin, on Postgres or SQLite by env. | `src/payload.config.ts`, `src/payload/`, `DATABASE_URL` |
-| `photourl` | seam | Turns a stored photo key into a URL: R2, a file served by the CMS, or a placeholder. | `src/lib/photos/photo-url.ts`, `src/lib/db/payload/media-key.ts` |
+| `photourl` | seam | Turns a stored photo key into a URL: R2, a file served by the CMS, or a placeholder. | `src/lib/photos/photo-url.ts`, `src/lib/photos/cloudflare-image.ts`, `src/lib/db/payload/media-key.ts`, `NEXT_PUBLIC_IMAGE_LOADER` |
 | `clients` | seam | One small client per external service; each picks the live API or its fixture from env on every call. | `src/lib/{plektan,telegram,llm,turnstile,geocode}/` |
-| `consts` | mock | The demo agency's name, contacts, texts and navigation, kept as constants until a real agency's data replaces them. | `src/constants/*` |
+| `consts` | mock | The demo agency's name, contacts, texts, navigation and city places, constants until a real agency's data replaces them. | `src/constants/*` |
 | `seed` | mock | Builds the typed demo rows: listings, agents, pages, posts, leads, chats and one visitor. | `src/lib/demo/seed/*` |
 | `placeholders` | mock | Stock photos that the seed's photo keys point to, committed so the demo shows pictures without any storage. | `public/placeholders/*` |
 | `loader` | mock | Loads the typed seed through the Payload Local API in foreign-key order and leaves existing rows as they are. | `src/payload/seed.ts`, `src/payload/init-demo.ts`, `pnpm payload:seed` |
@@ -319,13 +319,13 @@ classDiagram
 | `Postgres` | real | Postgres behind DATABASE_URL: Neon in development, the HostPro server in production. | `src/payload/database.ts`, `src/migrations/`, `DATABASE_URL` |
 | `SQLite` | mock | A local SQLite file with the demo data, used when DATABASE_URL is empty. | `.data/cms-demo.db`, `PAYLOAD_DATA_DIR` |
 | `StaffSession` | real | Returns the signed-in staff member of a request, or nobody, for the routes of the site itself. | `src/lib/auth/require-staff.ts` |
-| `PhotoUrl` | seam | Turns a stored photo key into a URL: R2, a file served by the CMS, or a placeholder. | `src/lib/photos/photo-url.ts`, `src/lib/db/payload/media-key.ts` |
+| `PhotoUrl` | seam | Turns a stored photo key into a URL: R2, a file served by the CMS, or a placeholder. | `src/lib/photos/photo-url.ts`, `src/lib/photos/cloudflare-image.ts`, `src/lib/db/payload/media-key.ts`, `NEXT_PUBLIC_IMAGE_LOADER` |
 | `R2` | real | Cloudflare R2 holds property, agent and post photos; the server writes them through the S3 API. | `src/payload/storage.ts`, `R2_*` |
 | `LocalMedia` | mock | Photo files on the local disk, used when the R2 keys are empty. | `.data/media` |
 
 ## 4. Domain model
 
-The Payload collections and the `settings` global, with key fields only. Every one is `real`: on Postgres it is created by the committed migrations; the SQLite demo pushes the same schema. Ids are uuid strings. The note on each class is its access rule. Staff means a signed-in `users` account (`admin` or `realtor`); server code passes `overrideAccess` and is not bound by the rules. A field marked `PLEKTAN` is owned by the Plektan integration.
+The Payload collections and the `settings` global, with key fields only. Every one is `real`: on Postgres it is created by the committed migrations; the SQLite demo pushes the same schema. Ids are uuid strings. The note on each class is its access rule. Staff means a signed-in `users` account (`admin` or `realtor`); server code passes `overrideAccess` and is not bound by the rules. A field marked `PLEKTAN` is owned by the Plektan integration. On `properties` the three signs (`is_eoselya`, `has_shelter`, `has_backup_power`) and `microdistrict` are set by staff in either source mode and the sync never writes them; `metro` comes from Plektan for synced listings.
 
 ```mermaid
 classDiagram
@@ -422,6 +422,12 @@ classDiagram
         +date published_at
         +date hidden_at
         +boolean is_exclusive
+        +boolean is_eoselya
+        +boolean has_shelter
+        +boolean has_backup_power
+        +text district
+        +text microdistrict
+        +text metro
     }
     class property_photos["property-photos [real]"]:::real {
         +uuid id PK
@@ -560,7 +566,7 @@ classDiagram
 
 ## 5. Public read
 
-A catalog request goes through the facade and the Next.js data cache. A cache hit never reaches the database. On a miss the driver asks Payload as an anonymous caller, so the collection `access` limits it to published rows. Collection hooks expire the cache tags when something is edited in the admin.
+A catalog request goes through the facade and the Next.js data cache. A cache hit never reaches the database. On a miss the driver asks Payload as an anonymous caller, so the collection `access` limits it to published rows. Collection hooks expire the cache tags when something is edited in the admin. The options of the location filter (districts, neighbourhoods and metro stations of published properties) come the same way through `getPublishedPlaces()`.
 
 ```mermaid
 sequenceDiagram
@@ -576,6 +582,7 @@ sequenceDiagram
     visitor->>app: GET /catalog with filters
     app->>facade: getPublishedProperties(filters)
     facade->>cache: unstable_cache with key and tag properties
+    Note over visitor,app: Filters include the signs (all must hold) and places (any may match)
     Note over facade,cache: Key includes getCacheScope()
     alt cache hit
         cache-->>facade: cached PropertyPage
@@ -612,7 +619,7 @@ sequenceDiagram
 
 ## 6. Plektan API and our model
 
-The six methods that `src/lib/plektan/index.ts` exports, next to the live API and its fixture twin, and the collections that each one feeds or reads. `search` and `view` feed `properties` and their photos, `getContactPersons` feeds `agents`, and `addAdvert` is the only call that sends data out: it carries a lead, and its result goes back into the `plektan_` fields of `leads`. The sync also reads and writes `settings` for the source switch and the cursor. Lead delivery to Plektan has three modes: `off`, `live` and fixture.
+The six methods that `src/lib/plektan/index.ts` exports, next to the live API and its fixture twin, and the collections that each one feeds or reads. `search` and `view` feed `properties` and their photos (`subway_station` of the list fills `metro`; the API has no field for the signs or the neighbourhood), `getContactPersons` feeds `agents`, and `addAdvert` is the only call that sends data out: it carries a lead, and its result goes back into the `plektan_` fields of `leads`. The sync also reads and writes `settings` for the source switch and the cursor. Lead delivery to Plektan has three modes: `off`, `live` and fixture.
 
 ```mermaid
 classDiagram
@@ -755,7 +762,7 @@ sequenceDiagram
                     mapper-->>runsync: row with parsed price, or skip
                     runsync->>geo: geocode(address) if it changed or lat is empty
                     geo-->>runsync: lat and lng, or none
-                    runsync->>syncdb: insert as published with a new slug, or update keeping slug and SEO
+                    runsync->>syncdb: insert as published with a new slug, or update keeping slug, SEO, signs and neighbourhood
                     runsync->>syncdb: syncPropertyPhotos(photo urls)
                     syncdb->>payload: create new photos, delete removed ones, set the order
                     payload->>r2: WebP at 480, 960 and 1600 px
@@ -944,7 +951,7 @@ sequenceDiagram
 
 ## 10. Properties source
 
-The one switch that decides who writes properties: `settings.properties_source`, either `plektan` or `admin`. A property keeps its own `source` as its origin, but the switch decides what staff may do (collection access and hooks, so REST calls obey it too), and the sync obeys it. Only an `admin` changes it, after a dialog that lists the consequences. It rewrites no property row. Switching to `admin` stops the sync and opens editing, photos and creating by hand. Switching back to `plektan` means the next sync overwrites hand edits of Plektan listings and deletes the photos added to them; listings created on the site stay and can be published, hidden and given SEO text only. The default is `plektan`; the demo seed sets `admin`.
+The one switch that decides who writes properties: `settings.properties_source`, either `plektan` or `admin`. A property keeps its own `source` as its origin, but the switch decides what staff may do (collection access and hooks, so REST calls obey it too), and the sync obeys it. Only an `admin` changes it, after a dialog that lists the consequences. It rewrites no property row. Switching to `admin` stops the sync and opens editing, photos and creating by hand. Switching back to `plektan` means the next sync overwrites hand edits of Plektan listings and deletes the photos added to them; listings created on the site stay and can be published and hidden, and otherwise only the staff-owned fields change: the search texts, the exclusive flag, the three signs and the neighbourhood. The default is `plektan`; the demo seed sets `admin`.
 
 ```mermaid
 stateDiagram-v2
@@ -952,7 +959,7 @@ stateDiagram-v2
     state "Source is plektan<br/>[seam]" as plektan
     state "Source is admin<br/>[seam]" as admin
     state "Sync job writes synced fields<br/>[real]" as syncwrites
-    state "Staff edit SEO and flags only<br/>[seam]" as adminlimited
+    state "Staff edit SEO, signs, neighbourhood<br/>[seam]" as adminlimited
     state "Staff edit everything<br/>[seam]" as adminfull
     state "Sync job skips its run<br/>[real]" as syncoff
 
@@ -974,16 +981,16 @@ stateDiagram-v2
 
 | Block | Data | What it is | Code |
 | --- | --- | --- | --- |
-| `plektan` | seam | Plektan owns the catalog: the sync writes listings and staff may only edit search texts and the exclusive flag. | `src/payload/globals/settings.ts`, `src/payload/source-mode.ts` |
+| `plektan` | seam | Plektan owns the catalog: the sync writes listings and staff edit only search texts, the signs and the neighbourhood. | `src/payload/globals/settings.ts`, `src/payload/source-mode.ts` |
 | `admin` | seam | The site owns the catalog: every listing can be edited, photographed, published and created by hand. | `src/payload/globals/settings.ts`, `src/features/cms/settings/` |
 | `syncwrites` | real | The sync adds, updates and hides Plektan listings and overwrites hand edits on its next run. | `src/lib/sync/run-sync.ts` |
-| `adminlimited` | seam | On Plektan listings only the search texts and the exclusive flag change; photos, fields and creating are off. | `src/payload/source-mode.ts`, `src/lib/db/property-permissions.ts` |
+| `adminlimited` | seam | Only search texts, the exclusive flag, the signs and the neighbourhood change; other fields, photos and creating are off. | `src/payload/source-mode.ts`, `src/lib/db/property-permissions.ts` |
 | `adminfull` | seam | Every field, photo, publish and hide action is open on every listing, and new ones can be created. | `src/payload/source-mode.ts`, `src/payload/hooks/staff-property.ts` |
 | `syncoff` | real | The sync reads the setting first and logs a skip, so nothing is fetched and no property row is written. | `src/lib/sync/run-sync.ts` |
 
 ## 11. AI assistant turn
 
-One visitor message to the property assistant, then the confirmed request card. The model sits behind one `Llm` interface: with `LLM_API_KEY` it is the OpenAI chat API, without a key it is the scripted assistant that costs nothing, and the turn code is the same on both. Every limit is checked before the model is called and before anything is stored: message length, requests per visitor address, messages per chat and the monthly spend cap. The visitor's message is saved before the model runs, so it survives a model failure. The model can only search the published catalog through the facade and propose a request card; it never creates a lead. Only the visitor's confirmation creates an `ai` lead, and from there it follows [diagram 8](#8-lead-delivery).
+One visitor message to the property assistant, then the confirmed request card. The model sits behind one `Llm` interface: with `LLM_API_KEY` it is the OpenAI chat API, without a key it is the scripted assistant that costs nothing, and the turn code is the same on both. Every limit is checked before the model is called and before anything is stored: message length, requests per visitor address, messages per chat and the monthly spend cap. The visitor's message is saved before the model runs, so it survives a model failure. The model can only search the published catalog through the facade (by district, neighbourhood, metro station and the signs too) and propose a request card; it never creates a lead. Only the visitor's confirmation creates an `ai` lead, and from there it follows [diagram 8](#8-lead-delivery).
 
 ```mermaid
 sequenceDiagram
@@ -1031,7 +1038,7 @@ sequenceDiagram
         opt the model called tools
             turn->>tools: runAssistantTool(call)
             alt search_properties
-                tools->>facade: getPublishedProperties(filters), rates, districts
+                tools->>facade: getPublishedProperties(filters), rates, places
                 facade-->>tools: up to 5 published properties and the total
                 tools-->>turn: result for the model and a properties event
             else propose_lead
@@ -1070,7 +1077,7 @@ sequenceDiagram
 
 ## 12. Staff sign-in and photo upload
 
-Staff sign in to the admin with Payload auth: email and password of a `users` account. There is no mail service, so forgot and reset password answer 403 and an admin sets a new password. On the SQLite demo the form is prefilled with the demo admin. In production two more gates sit in front, both off without their env: the origin secret added by Cloudflare and the Cloudflare Access token. Photos are uploaded through the Payload REST API; `sharp` makes the WebP sizes once, and the storage adapter writes them to R2 or to local files.
+Staff sign in to the admin with Payload auth: email and password of a `users` account. There is no mail service, so forgot and reset password answer 403 and an admin sets a new password. On the SQLite demo the form is prefilled with the demo admin. In production two more gates sit in front, both off without their env: the origin secret added by Cloudflare and the Cloudflare Access token. `/api/health` and the cron routes with their secret pass both; photo files served by the CMS skip only Access. With `APP_ENV=development` (previews and the stable site share one bucket) the admin asks once more before any step that deletes photo files. Photos are uploaded through the Payload REST API; `sharp` makes the WebP sizes once, and the storage adapter writes them to R2 or to local files.
 
 ```mermaid
 sequenceDiagram
@@ -1106,6 +1113,9 @@ sequenceDiagram
         payload->>localmedia: write the files
     end
     payload->>db: insert the photo document
+    opt APP_ENV is development and a saved photo is removed
+        payload-->>admin: warning about the shared bucket, removed only after a confirm
+    end
     admin->>payload: save the property with its photos in order
     payload->>db: check the rules, save, link the photos
     Note over payload,db: Removed photos are deleted with their files, the cache tags expire
@@ -1116,7 +1126,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `admin` | — | An agency staff member with an admin or realtor account who works in the admin. | `/admin` |
 | `edge` | real | Cloudflare in front of the production server: DNS, TLS, WAF and Access for the admin. | `src/proxy.ts`, `ORIGIN_SECRET`, `CF_ACCESS_AUD`, spec 023 |
-| `proxy` | seam | Checks the origin secret and the Cloudflare Access token when their env is set, before anything else runs. | `src/proxy.ts`, `ORIGIN_SECRET`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` |
+| `proxy` | seam | Checks the origin secret and the Cloudflare Access token when their env is set, before anything else runs. | `src/proxy.ts`, `src/lib/origin-lock/guard-request.ts`, `src/lib/cloudflare-access/`, `ORIGIN_SECRET`, `ORIGIN_SECRET_PREVIOUS`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` |
 | `payload` | seam | Payload CMS inside the app: collections, access rules, hooks and the admin, on Postgres or SQLite by env. | `src/payload.config.ts`, `src/payload/`, `DATABASE_URL` |
 | `db` | real | Postgres behind DATABASE_URL: Neon in development, the HostPro server in production. | `src/payload/database.ts`, `src/migrations/`, `DATABASE_URL` |
 | `r2` | real | Cloudflare R2 holds property, agent and post photos; the server writes them through the S3 API. | `src/payload/storage.ts`, `R2_*` |

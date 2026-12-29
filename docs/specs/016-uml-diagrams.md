@@ -1,6 +1,18 @@
-# 016 — UML diagrams: Supabase, Plektan and where the mock data is
+# 016 — UML diagrams: database, Plektan and where the mock data is
 
 **Status:** done · **Depends on:** 015 · **Route(s):** — (docs only: `docs/diagrams.md`, `docs/diagrams.html`)
+
+> **Updated 2026-12-29: the stack below is history.** This spec was built when the project ran on Supabase and Cloudflare Workers. Spec [022](022-railway-payload.md) replaced both with Payload and Postgres on a Node server, so the Goal, Scope, Data and Slices describe the first version. The diagrams themselves are current: [diagrams.md](../diagrams.md) describes the code as of spec 025, and [conventions.md](../conventions.md) → «Diagrams» says when to update them.
+>
+> | In this spec | Now |
+> | --- | --- |
+> | Supabase Postgres + RLS | Postgres (Neon in development, HostPro in production) behind Payload; the guard is collection `access` in `src/payload/access.ts` |
+> | Supabase Auth, `admins` | Payload auth: `users` (staff) and `customers` (visitors) |
+> | `supabase` and `demo` drivers, `DATA_DRIVER` | one driver, `src/lib/db/payload/`; `DATABASE_URL` empty = SQLite demo |
+> | in-memory demo store, `supabase/seed.sql`, `pnpm seed:sql` | SQLite file in `.data/`, loaded from `src/lib/demo/seed/` by `src/payload/seed.ts` |
+> | in-memory photo uploads, `/api/demo/photos` | local files in `.data/media`, served by the CMS |
+> | `supabase/migrations/` | `src/migrations/` |
+> | 12 diagrams | 13: visitor sign-in and saved properties was added by 019 |
 
 ## Goal
 A developer who opens the repo (or takes the template for a real agency) can see in a few diagrams how the project is built around **Supabase** and **Plektan**, which parts run on **mock data** today and which are the real path that is wired but not connected, and can hover any block to read a short description of what it is. It matters because the code now has two parallel worlds (the `supabase` driver + live service clients, and the `demo` driver + fixtures), and nothing shows the seam between them in one place.
@@ -93,14 +105,14 @@ No tables, migrations or data functions change. What the diagrams must show (rea
 - **Decided (2026-11-12):** block explanations are in English.
 - **Decided (2026-11-12):** the old «Application layers» class diagram is dropped.
 - **Decided (2026-11-12):** the AI assistant turn gets its own sequence diagram (diagram 11, slice 3); blog flows stay out.
-- **Open (2026-11-12):** a dev-only page `/design/diagrams` (`src/app/design/diagrams/`, 404 in production) already draws the architecture, the data model and four flows from hand-written data as of spec 008, and names `docs/diagrams.md` as its source. This spec doesn't touch `src/`, so the page is now stale against the new file. Options: delete it, or point it at `docs/diagrams.html`. Needs the user's call.
-- **Open (2026-11-12):** `src/lib/supabase/client.ts` (the browser Supabase client) has no importer in `src/`; diagram 3 says so. Remove it or keep it for the real launch?
+- **Open (2026-11-12):** a dev-only page `/design/diagrams` (`src/app/design/diagrams/`, 404 in production) already draws the architecture, the data model and four flows from hand-written data as of spec 008, and names `docs/diagrams.md` as its source. This spec doesn't touch `src/`, so the page is now stale against the new file. Options: delete it, or point it at `docs/diagrams.html`. Needs the user's call. **Closed by [017](017-launch-hardening.md):** the page is deleted.
+- **Open (2026-11-12):** `src/lib/supabase/client.ts` (the browser Supabase client) has no importer in `src/`; diagram 3 says so. Remove it or keep it for the real launch? **Closed by 017:** removed (022 then removed Supabase itself).
 - **Open (2026-11-12), found while drawing the flows (nothing fixed, the diagrams show what the code does):**
-  - the demo seed sets `settings.properties_source` to `admin` (`src/lib/demo/seed/index.ts`), while the migration default is `plektan`; the demo store holds `plektan`-sourced listings in `admin` mode. Intended?
-  - a channel that is `off` when a lead arrives is marked `skipped`, and `skipped` is final: leads saved before Plektan or Telegram is configured are never sent after the keys are added (only a manual resend from the admin);
-  - `pnpm sync` on the `supabase` driver with an empty `PLEKTAN_API_KEY` would write the Plektan fixtures into that database; only the GitHub workflow's key check guards against it;
-  - a lead whose Telegram channel runs out of attempts raises no alert (only exhausted Plektan delivery alerts the manager);
-  - `getDistricts` is exported from the Plektan client and has a fixture, but nothing calls it.
+  - the demo seed sets `settings.properties_source` to `admin` (`src/lib/demo/seed/index.ts`), while the migration default is `plektan`; the demo store holds `plektan`-sourced listings in `admin` mode. Intended? **Closed by 017:** yes, it stays;
+  - a channel that is `off` when a lead arrives is marked `skipped`, and `skipped` is final: leads saved before Plektan or Telegram is configured are never sent after the keys are added (only a manual resend from the admin). **Closed by 017:** the cron requeues them for 7 days, later by hand;
+  - `pnpm sync` on the `supabase` driver with an empty `PLEKTAN_API_KEY` would write the Plektan fixtures into that database; only the GitHub workflow's key check guards against it. **Closed by 017:** it stops unless `--fixtures` is passed;
+  - a lead whose Telegram channel runs out of attempts raises no alert (only exhausted Plektan delivery alerts the manager). **Closed by 017:** it does now;
+  - `getDistricts` is exported from the Plektan client and has a fixture, but nothing calls it. **Still open** (checked 2026-12-29).
 
 ## Log
 | Date | Slice | Result | Notes / files |
@@ -110,3 +122,4 @@ No tables, migrations or data functions change. What the diagrams must show (rea
 | 2026-11-12 | 3 | done: diagrams 6 (Plektan API and our model, class, 12 blocks: the 8 exported functions, the 5 endpoints of `plektan-api.md`, the tables each feeds, the fixture transport, the three leads modes), 7 (sync, 12), 8 (lead delivery, form and AI card, 11), 9 (retry cron, 7), 10 (properties source, state, 6), 11 (AI assistant turn, 11). Drawn from `run-sync.ts`, `submit-lead.ts`, `deliver-lead.ts`, `retry-leads.ts`, the cron routes, `property-permissions.ts`, the settings actions, the assistant route and `run-assistant-turn.ts`. From the code: `runSync` writes through the service-role client, not the facades; vanished properties are hidden only in a full run and never when more than half would vanish; the AI card confirmation uses the chat's `turnstile_ok`, not a new token. Blocks shared with diagrams 1–5 keep their name and sentence. State diagram: flat states only (the parser makes a block of every state node, notes included). Viewer checked at 375 / 1280, light / dark; `docs/diagrams.html` is 2.0 MB | `docs/diagrams.md`, `docs/diagrams.html` |
 | 2026-11-12 | 4 | done: diagram 12 (admin sign-in and photo upload on each driver, 12 blocks: route guard, password versus one-click sign-in, `getClaims` + `is_admin` versus cookie verify, upload with the 403 / 409 / 413 answers and the rollback, R2 URL versus `/api/demo/photos`); drift test + parser unit tests (`scripts/diagrams/diagrams.test.ts`, vitest include extended to `scripts/**`): a temporary edit of `docs/diagrams.md` failed with «run `pnpm diagrams` and commit both files»; naming pass over 167 rows / 81 labels: 2 conflicts fixed («Typed demo seed» sentence, «Demo driver» label), the store sentence reworded so it no longer contradicts the separate seed block; links in `docs/README.md` and `CLAUDE.md`, «Diagrams» rule and `mermaid` in `docs/conventions.md`. Typecheck, lint, test (707 passed, 56 skipped), build green; `pnpm diagrams` byte-identical on two runs; no file under `src/` changed | `docs/diagrams.md`, `docs/diagrams.html`, `scripts/diagrams/diagrams.test.ts`, `vitest.config.ts`, `CLAUDE.md`, `docs/README.md`, `docs/conventions.md` |
 | 2026-11-12 | UI check | not a UI spec (no app routes), so `pnpm ui-check` doesn't apply. The viewer was checked with Playwright via `file://` at 1280px (light, dark) and 375px: all 12 diagrams, 229 block elements focusable with a tooltip, zero external requests, no horizontal page scroll, the table of contents links to all 12 sections. Not checked on github.com itself. `docs/diagrams.html` is 2.2 MB (each diagram is rendered for both themes) | — |
+| 2026-12-29 | follow-up | diagrams brought from spec 022 to 025: the signs, `microdistrict` and `metro` (diagrams 4–7, 10, 11), the location filter, the Cloudflare image loader, the exemptions of the request guard and the `APP_ENV` photo warning (diagram 12). Checked against the code changed since the last update (`5a6a9c2`), not re-read from scratch. This spec: a note on what 022 replaced, open questions closed by 017 marked | `docs/diagrams.md`, `docs/diagrams.html` |
