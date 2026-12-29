@@ -14,7 +14,7 @@ Target stack, stages and decisions: [reference/stack.md](reference/stack.md).
 - **Manager / realtor** — gets leads in Telegram, works them in Plektan or in the admin. A `realtor` account in the admin reads leads and edits properties, agents, the blog and pages.
 - **Admin (Andrii or staff)** — an `admin` account does everything, including staff and visitor accounts, settings (source of truth, exchange rates) and deleting.
 
-Two separate kinds of accounts. Staff (`users`) are the only ones who open `/admin`; they sign in with email and password, and since there is no mail service an admin sets a new password when a realtor forgets it. Visitors (`customers`) only keep their saved properties and never get admin access.
+Two separate kinds of accounts. Staff (`users`) are the only ones who open `/admin`; they sign in with email and password, and since there is no mail service an admin sets a new password when a realtor forgets it. The last admin can be neither deleted nor made a realtor. Visitors (`customers`) only keep their saved properties and never get admin access.
 
 ## Data flows
 - **Properties (CRM mode):** Plektan `search` → cron sync (`after_date`) → Postgres, photos copied to R2 → site. Properties that vanish from `search` (non-actual, deferred, closed) are hidden. `is_mls` (partner) objects are skipped. No coordinates in Plektan → geocode. Prices come as text → parse.
