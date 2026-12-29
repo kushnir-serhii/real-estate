@@ -300,6 +300,71 @@ describe("passwords", () => {
   });
 });
 
+describe("the last admin", () => {
+  const admins = async () => {
+    const { docs } = await payload.find({ collection: "users", where: { role: { equals: "admin" } }, pagination: false, depth: 0 });
+    return docs.map((doc) => String(doc.id));
+  };
+  const setRole = (id: string, role: "admin" | "realtor") =>
+    payload.update({ collection: "users", id, data: { role }, ...as(admin) });
+  let others: string[] = [];
+
+  // The database may come with admins of its own (the demo one): they step down for these tests.
+  beforeAll(async () => {
+    others = (await admins()).filter((id) => id !== String(admin.id));
+    for (const id of others) await setRole(id, "realtor");
+  });
+
+  afterAll(async () => {
+    for (const id of others) await setRole(id, "admin");
+  });
+
+  it("can't be made a realtor or deleted, even by server code", async () => {
+    const id = String(admin.id);
+    expect(await errorPaths(setRole(id, "realtor"))).toEqual(["role"]);
+    await expect(payload.delete({ collection: "users", id, ...as(admin) })).rejects.toThrow("останнього адміністратора");
+    await expect(payload.delete({ collection: "users", id })).rejects.toThrow("останнього адміністратора");
+    expect(await admins()).toEqual([id]);
+  });
+
+  it("can still edit the account, and delete a realtor", async () => {
+    const id = String(admin.id);
+    const updated = await payload.update({ collection: "users", id, data: { name: "Адмін", role: "admin" }, ...as(admin) });
+    expect(updated.name).toBe("Адмін");
+    const spare = await account("users", "rules-spare-realtor@example.com", "realtor");
+    await payload.delete({ collection: "users", id: String(spare.id), ...as(admin) });
+  });
+
+  it("lets one of two admins step down or be deleted", async () => {
+    const second = String((await account("users", "rules-second@example.com", "admin")).id);
+    expect((await setRole(second, "realtor")).role).toBe("realtor");
+    await setRole(second, "admin");
+    await payload.delete({ collection: "users", id: second, ...as(admin) });
+    expect(await admins()).toEqual([String(admin.id)]);
+  });
+
+  it("survives a bulk edit and a bulk delete of every admin", async () => {
+    // New accounts only, so the shared admin of this file is not the one deleted.
+    const ids: string[] = [];
+    for (const name of ["one", "two"]) ids.push(String((await account("users", `rules-bulk-${name}@example.com`, "admin")).id));
+    await setRole(String(admin.id), "realtor");
+    try {
+      const where = { id: { in: ids } };
+      const edited = await payload.update({ collection: "users", where, data: { role: "realtor" }, ...as(admin) });
+      expect(edited.errors.length).toBeGreaterThan(0);
+      expect((await admins()).length).toBeGreaterThan(0);
+
+      for (const id of ids) await setRole(id, "admin");
+      const deleted = await payload.delete({ collection: "users", where, ...as(admin) });
+      expect(deleted.errors.length).toBeGreaterThan(0);
+      expect((await admins()).length).toBeGreaterThan(0);
+    } finally {
+      await setRole(String(admin.id), "admin");
+      await payload.delete({ collection: "users", where: { id: { in: ids } } });
+    }
+  });
+});
+
 describe("writes by the public", () => {
   it.each([["anonymous"], ["customer"]])("are refused for the %s", async (who) => {
     const user = who === "customer" ? customer : null;
