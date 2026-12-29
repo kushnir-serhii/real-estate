@@ -616,6 +616,67 @@ select.dh-input {
   color: var(--dh-text);
 }
 
+/* Payload's home link is an 18px box that cuts the shield's right edge: let the box follow the icon. */
+.step-nav .step-nav__home {
+  flex-shrink: 0;
+  width: auto;
+  height: auto;
+}
+
+.step-nav .step-nav__home span {
+  max-width: none;
+  overflow: visible;
+}
+
+/* The default account icon is almost the page colour in the dark theme: 3:1 and more against the page in both. */
+.graphic-account .graphic-account__bg {
+  fill: var(--theme-elevation-100);
+  stroke: var(--dh-control);
+}
+
+.graphic-account .graphic-account__head,
+.graphic-account .graphic-account__body {
+  fill: var(--dh-text);
+}
+
+/* ----- Sidebar: each collapsible group is a tinted panel ------------------------------------------------- */
+
+.nav .nav-group {
+  /* the panel grows outwards, so labels keep their line */
+  width: calc(100% + 24px);
+  margin: 0 -12px 8px;
+  padding: 10px 12px;
+  border-radius: var(--dh-radius-surface);
+  background: var(--theme-elevation-100);
+}
+
+/* the mark of the current page sits on the panel's edge */
+.nav .nav-group .nav__link-indicator {
+  inset-inline-start: -12px;
+}
+
+.nav .nav-group__toggle {
+  color: var(--dh-muted-text);
+}
+
+.nav .nav-group--collapsed .nav-group__toggle {
+  margin-bottom: 0;
+}
+
+.nav .nav-group__indicator .stroke {
+  stroke: var(--dh-muted-text);
+}
+
+.nav .nav-group__toggle:hover,
+.nav .nav-group__toggle:focus-visible {
+  color: var(--dh-text);
+}
+
+.nav .nav-group__toggle:hover .stroke,
+.nav .nav-group__toggle:focus-visible .stroke {
+  stroke: var(--dh-text);
+}
+
 .dh-login-note {
   margin-bottom: 24px;
 }
